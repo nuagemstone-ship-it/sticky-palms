@@ -77,6 +77,8 @@ func _ready() -> void:
 	process_priority = 1000   # look after the player has moved, like your eyes do
 	Game.save_path = "user://rules_test.json"
 	Game.fresh()
+	Game.tune = Game.MOLEHAUL.duplicate()   # measured in the city's own metres; tests/size.gd tries the other sizes
+	Game.resize()
 	Game.saving = true
 	code()
 	await begin()
@@ -107,7 +109,7 @@ func code() -> void:
 				if word in l:
 					bad.append("%s: %s" % [f, l.strip_edges()])
 			var moves: bool = "origin.global_position" in l or "origin.global_transform =" in l or "origin.position" in l or "body.global_position =" in l
-			if moves and not (f == "player.gd" and inside in ["_put", "_vr_move", "turn"]):
+			if moves and not (f == "player.gd" and inside in ["_put", "_vr_move", "turn", "fit"]):   # fit: growing lifts your head a little, sliding along whatever is in the way
 				bad.append("%s moves you: %s" % [f, l.strip_edges()])
 			if "_put(" in l and not l.begins_with("func ") and not (f == "player.gd" and inside in ["start_at", "wake_up"]):
 				bad.append("%s: %s" % [f, l.strip_edges()])

@@ -42,7 +42,8 @@ func _ready() -> void:
 	want = WANT[hz]
 	Game.saving = false
 	Game.fresh()
-	Game.tune = Game.TUNE_DEFAULT.duplicate()
+	Game.tune = Game.MOLEHAUL.duplicate()
+	Game.resize()
 	var gym: Gym = Gym.new()
 	pl = Player.new()
 	pl.world = gym

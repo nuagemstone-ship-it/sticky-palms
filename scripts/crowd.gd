@@ -370,6 +370,7 @@ func _hands(dt: float) -> void:
 			_touch.erase(k)
 	if pl.frozen:
 		return
+	var m: float = Game.m   # speeds count in your own metres
 	var v: Vector3 = pl.velocity if pl.velocity.length() > 0.1 else pl._recent(3)
 	for p: Person in people.duplicate():
 		if p.doll != null or p.id < 0 or _touch.has(p) or p.pos.distance_squared_to(eye) > 4.0:
@@ -379,20 +380,20 @@ func _hands(dt: float) -> void:
 		for h: Hand in pl.hands:
 			var c: Vector3 = Geometry3D.get_closest_point_to_segment(h.pos, low, top)
 			var off: Vector3 = c - h.pos
-			if off.length() > 0.155 + Hand.RADIUS:
+			if off.length() > 0.155 + h.thick():
 				continue
 			var hit: Vector3 = h.world_vel if h.world_vel.length() < 14.0 else h.world_vel.limit_length(14.0)
 			var into: float = hit.dot(off.normalized()) if off.length() > 0.02 else hit.length()
 			var strong: float = maxf(into, hit.length() * 0.6)
-			if into < 0.4 or h.doll != null:
+			if into < 0.4 * m or h.doll != null:
 				continue
-			if strong > 3.6:
+			if strong > 3.6 * m:
 				_touch[p] = 0.5
 				h.buzz(0.9, 0.08)
 				Sfx.play("thud_soft", c, 2.0)
-				knock(p, hit * 0.85 + Vector3.UP * clampf(hit.length() * 0.22, 0.6, 2.2), 6.0, "hit")
+				knock(p, hit * 0.95 + Vector3.UP * clampf(hit.length() * 0.25, 0.6, 2.2), 6.0, "hit")
 				break
-			elif strong > 1.5:
+			elif strong > 1.5 * m:
 				_touch[p] = 0.7
 				h.buzz(0.5, 0.05)
 				Sfx.play("thud_soft", c, -4.0)
@@ -405,16 +406,16 @@ func _hands(dt: float) -> void:
 		if _touch.has(p) or p.doll != null:
 			continue
 		var flat: Vector2 = Vector2(p.pos.x - eye.x, p.pos.z - eye.z)
-		if flat.length() < 0.36 and eye.y - 0.56 < p.pos.y + 1.0 and eye.y > p.pos.y:
+		if flat.length() < 0.36 and eye.y - 0.56 * Game.body() < p.pos.y + 1.0 and eye.y > p.pos.y:
 			var way: Vector3 = Vector3(flat.x, 0, flat.y).normalized() if flat.length() > 0.02 else p.forward()
 			var speed: float = v.dot(way)
-			if speed > 4.0:
+			if speed > 4.0 * m:
 				_touch[p] = 0.6
 				Sfx.play("thud_soft", p.chest(), 3.0)
 				for h: Hand in pl.hands:
 					h.buzz(0.8, 0.09)
 				knock(p, v * 0.75 + Vector3.UP * 1.2, 5.0, "hit")
-			elif speed > 1.6 and p.state != Person.FIGHT:
+			elif speed > 1.6 * m and p.state != Person.FIGHT:
 				_touch[p] = 0.8
 				p.stumble(way * 2.0)
 				p.scare(0.25, eye, "shove", true)
@@ -553,7 +554,7 @@ func let_go(h: Hand) -> void:
 		return
 	d.held.erase(h.piece)
 	var v: Vector3 = h.world_vel.limit_length(12.0)
-	if v.length() > 2.0:
+	if v.length() > 2.0 * Game.m:
 		for b: RigidBody3D in d.parts:
 			b.linear_velocity = b.linear_velocity.lerp(v * 1.05, 0.75)
 		if v.length() > 4.0:

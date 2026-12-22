@@ -48,8 +48,8 @@ def help_screen():
                 A.text(word, x + 104, sy + 9, 23.5, SUB)
     A.save("help")
 def move_screen():
-    W, H = 1500, 840; A = Art(W, H, BG); g = cairo.LinearGradient(0, 0, W, H); g.add_color_stop_rgba(0, *hx("#1b2a3f"), .9); g.add_color_stop_rgba(.55, *hx(BG), 0); A.c.set_source(g); A.c.paint(); A.text("How you move", 66, 112, 60, INK, "Inter700"); A.text("Tap a bar. The middle one is how the game is meant to feel.", 66, 160, 27, SUB)
-    for i, n in enumerate(("Jump", "Speed", "Gravity", "Turning")): x = 60 + i * 350; A.box(x, 210, 330, 560, 26, CARD); A.box(x, 210, 330, 560, 26, "#2a3546", 1, 2); A.text(n, x + 165, 290, 42, INK, "Inter700", .5)
+    W, H = 1500, 840; A = Art(W, H, BG); g = cairo.LinearGradient(0, 0, W, H); g.add_color_stop_rgba(0, *hx("#1b2a3f"), .9); g.add_color_stop_rgba(.55, *hx(BG), 0); A.c.set_source(g); A.c.paint(); A.text("How you move", 66, 112, 60, INK, "Inter700"); A.text("Tap a bar. The middle one feels like real life. Smaller size: a huge city. Bigger size: you are a giant.", 66, 160, 27, SUB)
+    for i, n in enumerate(("Your size", "Speed", "Jump", "Gravity", "Turning")): x = 56 + i * 278; A.box(x, 210, 264, 560, 26, CARD); A.box(x, 210, 264, 560, 26, "#2a3546", 1, 2); A.text(n, x + 132, 286, 38, INK, "Inter700", .5)
     A.save("move")
 def fps_screen():
     W, H = 720, 420; A = Art(W, H, BG); A.text("Frames per second", 40, 66, 32, SUB); A.text("now", 190, 330, 28, SUB, align=.5); A.text("lowest", 530, 330, 28, SUB, align=.5); A.line([(360, 110), (360, 300)], 2, "#2a3546"); A.save("fps")

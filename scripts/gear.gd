@@ -5,6 +5,7 @@ extends RigidBody3D
 
 enum { LOOSE, HAND, BELT, BACK }
 const SHOWN: int = 10
+const K: float = 0.68        ## things are modelled life-size; this makes them fit the city
 const BELT_AT: Array[Vector3] = [Vector3(-0.23, -0.36, 0.0), Vector3(0.23, -0.36, 0.0)]
 
 var id: String = "duffel"
@@ -22,7 +23,7 @@ var _in_hand: Transform3D                ## how it sits in the hand
 var _goal: Transform3D
 var _vis: Node3D
 var _body: MeshInstance3D
-var _size: Vector3 = Vector3(0.50, 0.21, 0.26)
+var _size: Vector3 = Vector3(0.50, 0.21, 0.26) * K
 var _pieces: Array[MeshInstance3D] = []
 var _next: float = 0.0
 var _clinks: int = 0
@@ -52,6 +53,7 @@ func _ready() -> void:
 	max_contacts_reported = 1
 	body_entered.connect(_bump)
 	_vis = Node3D.new()
+	_vis.scale = Vector3.ONE * K
 	add_child(_vis)
 	_build()
 	_apply()
@@ -123,9 +125,9 @@ func hold(p: Hand, drawn: bool) -> void:
 		f = Vector3(f.x, 0, f.z).normalized() if Vector2(f.x, f.z).length() > 0.2 else Basis(Vector3.UP, player.yaw) * Vector3.FORWARD
 		var b: Basis = Basis(f, Vector3.UP, f.cross(Vector3.UP))
 		_goal = Transform3D(grip.basis.inverse() * b, Vector3.ZERO)
-		_goal.origin = Vector3(0.03 if p.left else -0.03, -0.03, -0.01) - _goal.basis * Vector3(0, float(_look()["hy"]), 0)
+		_goal.origin = Vector3(0.03 if p.left else -0.03, -0.03, -0.01) * Game.m - _goal.basis * Vector3(0, float(_look()["hy"]) * K, 0)
 		if from_back:
-			at = Transform3D(b, p.pos + Vector3.DOWN * 0.1)
+			at = Transform3D(b, p.pos + Vector3.DOWN * 0.1 * K)
 		Sfx.play("leather", p.pos, -1.0)
 	elif drawn:
 		_goal = Transform3D.IDENTITY
@@ -184,9 +186,9 @@ func follow(dt: float) -> void:
 		BELT:
 			var b: Basis = Basis(Vector3.UP, player.yaw)
 			var tilt: Basis = Basis.from_euler(Vector3(0.10, PI, 1.2 if side == 0 else -1.2)) if info.has("long") else Basis.from_euler(Vector3(-1.2, PI, 0))
-			global_transform = Transform3D(b * tilt, player.head_pos() + b * BELT_AT[side])
+			global_transform = Transform3D(b * tilt, player.belt_pos(side))
 		BACK:
-			global_position = player.head_pos() + Basis(Vector3.UP, player.yaw) * Vector3(0, -0.22, 0.16)
+			global_position = player.head_pos() + Basis(Vector3.UP, player.yaw) * (Vector3(0, -0.22, 0.16) * Game.m)
 
 
 ## Every picture while it is in your hand.
@@ -304,7 +306,7 @@ func spill(v: Vector3) -> Loose:
 	var l: Loose = Loose.make(got[0])
 	l.count = got[1]
 	get_parent().add_child(l)
-	var r: Vector3 = Vector3(randf_range(-0.14, 0.14), 0, randf_range(-0.03, 0.03))
+	var r: Vector3 = Vector3(randf_range(-0.14, 0.14), 0, randf_range(-0.03, 0.03)) * K
 	l.global_transform = Transform3D(Basis.from_euler(Vector3(randf(), randf(), randf()) * TAU), global_transform * (Vector3(0, _size.y * 0.5 + 0.04, 0) + r))
 	l.linear_velocity = v
 	l.angular_velocity = Vector3(randf_range(-3, 3), randf_range(-3, 3), randf_range(-3, 3))
@@ -371,7 +373,7 @@ func dist(p: Vector3) -> float:
 	var l: Vector3 = global_transform.affine_inverse() * p
 	if kind == "bag":
 		var h: Vector3 = _size * 0.5
-		return Vector3(maxf(absf(l.x) - h.x, 0.0), maxf(absf(l.y - 0.04) - h.y - 0.06, 0.0), maxf(absf(l.z) - h.z, 0.0)).length()
+		return Vector3(maxf(absf(l.x) - h.x, 0.0), maxf(absf(l.y - 0.04 * K) - h.y - 0.06 * K, 0.0), maxf(absf(l.z) - h.z, 0.0)).length()
 	return l.length()
 
 

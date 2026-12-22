@@ -3,7 +3,7 @@ extends Node3D
 ## The body: moved by the hands, by momentum, and by you really walking about.
 
 const PUSH_MEMORY: float = 0.18   ## a push counts for this long, so you don't need perfect timing
-const PUSH_MIN: float = 1.1       ## slower than this just moves you, without launching
+const PUSH_MIN: float = 1.1       ## slower than this just moves you, without launching (your own metres a second)
 ## The only three reasons the game ever moves you by itself. Rule 3 in CLAUDE.md, checked by tests/rules.gd.
 enum Why { CAUGHT, DIED, STUCK }
 
@@ -33,6 +33,9 @@ var _push_t: float = 9.0            # seconds since your last push
 var _ground_t: float = 9.0          # seconds since your feet touched the ground
 var _splash_t: float = 0.0
 var _stuck_t: float = 0.0
+var _cap: CapsuleShape3D
+var _caps: CollisionShape3D
+var _fits: float = 0.0              # the size everything is made for right now
 
 signal moved(why: Why)              ## the game moved you
 
@@ -41,7 +44,7 @@ func _ready() -> void:
 	origin = XROrigin3D.new()
 	add_child(origin)
 	cam = XRCamera3D.new()
-	cam.near = 0.04
+	cam.near = 0.03
 	cam.far = 330.0
 	origin.add_child(cam)
 	cam.position = Vector3(0, 1.6, 0)
@@ -49,13 +52,10 @@ func _ready() -> void:
 	body.top_level = true
 	body.collision_layer = 4
 	body.collision_mask = 1
-	var cs: CollisionShape3D = CollisionShape3D.new()
-	var cap: CapsuleShape3D = CapsuleShape3D.new()
-	cap.radius = 0.2
-	cap.height = 0.72
-	cs.shape = cap
-	cs.position.y = -0.2
-	body.add_child(cs)
+	_caps = CollisionShape3D.new()
+	_cap = CapsuleShape3D.new()
+	_caps.shape = _cap
+	body.add_child(_caps)
 	add_child(body)
 	for l: bool in [true, false]:
 		var c: XRController3D = XRController3D.new()
@@ -71,6 +71,22 @@ func _ready() -> void:
 	hands[0].other = hands[1]
 	hands[1].other = hands[0]
 	_build_fade()
+	fit()
+
+
+## Makes your body, hands and steps fit the size you chose. The world around you stays as it is.
+func fit() -> void:
+	var b: float = Game.body()
+	var taller: float = (b - _cap.height / 0.72) * 0.56 if _fits > 0.0 else 0.0
+	_cap.radius = 0.2 * b
+	_cap.height = 0.72 * b
+	_caps.position.y = -0.2 * b
+	origin.world_scale = Game.m
+	_fits = Game.m
+	for h: Hand in hands:
+		h.fit()
+	if taller > 0.0:   # grown: your feet stay where they are, your head goes up
+		origin.global_position += _slide(Vector3.UP * taller, false)
 
 
 func head_pos() -> Vector3:
@@ -110,6 +126,8 @@ func _process(dt: float) -> void:
 	_fade_mat.albedo_color.a = clampf(_fade_a, 0.0, 1.0)
 	if frozen:
 		return
+	if _fits != Game.m:
+		fit()
 	dt = minf(dt, 0.05)
 	_vr_move(dt)
 	_carry_all(dt)
@@ -146,7 +164,8 @@ func _carry_all(dt: float) -> void:
 ## Is p behind your head or shoulders? That is where your bag hangs.
 func is_behind(p: Vector3, depth: float = 0.05) -> bool:
 	var l: Vector3 = Basis(Vector3.UP, -yaw) * (p - head_pos())
-	return l.z > depth and absf(l.x) < 0.42 and l.y > -0.46 and l.y < 0.28
+	var m: float = Game.m
+	return l.z > depth * m and absf(l.x) < 0.42 * m and l.y > -0.46 * m and l.y < 0.28 * m
 
 
 func belt(i: int) -> Gear:
@@ -158,7 +177,7 @@ func belt(i: int) -> Gear:
 
 
 func belt_pos(i: int) -> Vector3:
-	return head_pos() + Basis(Vector3.UP, yaw) * Gear.BELT_AT[i]
+	return head_pos() + Basis(Vector3.UP, yaw) * (Gear.BELT_AT[i] * Game.m)
 
 
 func ground_sound(p: Vector3) -> String:
@@ -177,7 +196,7 @@ func _vr_move(dt: float) -> void:
 		_read_input(dt)
 	# your head moved in the real room: the body follows, or walls push you back
 	var want: Vector3 = cam.global_position - body.global_position
-	if want.length() > 0.6:   # no head is that fast: the headset was recentred. The world shifts with you, you stay where you are.
+	if want.length() > 0.6 * Game.m + 0.1:   # no head is that fast: the headset was recentred. The world shifts with you, you stay where you are.
 		origin.global_position -= want
 		want = Vector3.ZERO
 	var moved: Vector3 = _slide(want, false)
@@ -197,9 +216,9 @@ func _vr_move(dt: float) -> void:
 			lift += p.push
 	# a hand that is only resting on the ground must not hold back the one that pushes
 	if plants.size() == 2 and grabs.is_empty():
-		if plants[0].speed > 0.5 and plants[1].speed < plants[0].speed * 0.4:
+		if plants[0].speed > 0.5 * Game.m and plants[1].speed < plants[0].speed * 0.4:
 			plants.remove_at(1)
-		elif plants[1].speed > 0.5 and plants[0].speed < plants[1].speed * 0.4:
+		elif plants[1].speed > 0.5 * Game.m and plants[0].speed < plants[1].speed * 0.4:
 			plants.remove_at(0)
 	var use: Array[Hand] = grabs if not grabs.is_empty() else plants
 
@@ -226,7 +245,7 @@ func _vr_move(dt: float) -> void:
 		if grabs.is_empty():
 			var best: Vector3 = _best_push()
 			var now: float = _recent(3).length()
-			if best.length() > PUSH_MIN and _travel.length() > 0.14 and now < best.length() * Game.t("snap"):
+			if best.length() > PUSH_MIN * Game.m and _travel.length() > 0.14 * Game.m and now < best.length() * Game.t("snap"):
 				_launch(best)
 				for p: Hand in hands:
 					p.let_go_of_wall()
@@ -246,10 +265,10 @@ func _fly(dt: float) -> void:
 	_ground_t = 0.0 if on_ground else _ground_t + dt
 	var before: float = Vector2(velocity.x, velocity.z).length()
 	var level: float = world.water_level(body.global_position) if world else -INF
-	var deep: float = clampf((level - (body.global_position.y - 0.42)) / 0.60, 0.0, 1.0)
+	var deep: float = clampf((level - (body.global_position.y - 0.42 * Game.body())) / (0.60 * Game.body()), 0.0, 1.0)
 	if (deep > 0.25) != in_water:
 		in_water = deep > 0.25
-		if absf(velocity.y) > 1.2 and _splash_t <= 0.0:
+		if absf(velocity.y) > 1.2 * Game.m and _splash_t <= 0.0:
 			_splash_t = 0.5
 			var at: Vector3 = Vector3(body.global_position.x, level, body.global_position.z)
 			Sfx.play("splash", at, clampf(absf(velocity.y) - 6.0, -8.0, 2.0))
@@ -258,16 +277,16 @@ func _fly(dt: float) -> void:
 			velocity.y *= 0.5   # water catches you
 	_splash_t -= dt
 	# in water you weigh nothing: it never pushes you up and never pulls you down
-	velocity.y -= Game.t("gravity") * dt * (1.0 - clampf(deep / 0.55, 0.0, 1.0))
+	velocity.y -= Game.t("gravity") * Game.m * dt * (1.0 - clampf(deep / 0.55, 0.0, 1.0))
 	if deep > 0.0:
 		_swim(dt, level, deep)
 	elif not on_ground:
 		_steer(dt)
-	var spring_up: float = world.bounce_at(body.global_position + Vector3.DOWN * 0.50) if world else 0.0
+	var spring_up: float = world.bounce_at(body.global_position + Vector3.DOWN * 0.50 * Game.body()) if world else 0.0
 	if spring_up > 0.0:
 		_bounce(spring_up)
 	# at high frame rates feet lose touch with bumpy ground for a frame now and then: that must not make you slide further
-	if on_ground or (_ground_t < 0.06 and _push_t > 0.40 and velocity.y < 0.6):
+	if on_ground or (_ground_t < 0.06 and _push_t > 0.40 and velocity.y < 0.6 * Game.m):
 		# right after a push you keep your speed, otherwise your feet hold: no sliding about
 		var f: float = exp(-(Game.t("friction") if _push_t < 0.40 else 16.0) * dt)
 		velocity.x *= f
@@ -281,7 +300,8 @@ func _fly(dt: float) -> void:
 
 ## Zero-gravity swimming. Open hands paddle; a closed fist holds on to the water, so you can pull yourself exactly where you want.
 func _swim(dt: float, level: float, deep: float) -> void:
-	velocity *= exp(-(0.75 + 0.24 * velocity.length()) * deep * dt)
+	var m: float = Game.m
+	velocity *= exp(-(0.75 + 0.24 * velocity.length() / m) * deep * dt)
 	var look: Vector3 = -cam.global_basis.z
 	var pull: Vector3 = Vector3.ZERO
 	var fists: int = 0
@@ -289,25 +309,26 @@ func _swim(dt: float, level: float, deep: float) -> void:
 		if p.pos.y > level or p.state == Hand.GRAB:
 			continue
 		if p.grip and p.held == null and (p.gear == null or p.gear.locked):
-			pull -= p.hand_vel.limit_length(5.0)
+			pull -= p.hand_vel.limit_length(5.0 * m)
 			fists += 1
-		elif p.speed > 0.4:
-			var push: Vector3 = -p.hand_vel.limit_length(4.0)
+		elif p.speed > 0.4 * m:
+			var push: Vector3 = -p.hand_vel.limit_length(4.0 * m)
 			var k: float = 1.0 if push.dot(look) > -0.2 else 0.15   # bringing your hand forward again costs nothing
-			velocity += push * minf(p.speed, 2.5) * 2.1 * k * dt
-		if p.speed > 1.4 and _splash_t <= 0.0:
+			velocity += push * minf(p.speed / m, 2.5) * 2.1 * k * dt
+		if p.speed > 1.4 * m and _splash_t <= 0.0:
 			_splash_t = 0.40
 			Sfx.play("paddle", p.pos, -4.0)
 			MeshLib.burst(get_parent(), p.pos, Vector3.UP, 5, Color(0.80, 0.97, 1.0), 0.022, 0.8, -1.2, 0.9)
-	if fists > 0 and pull.length() > 0.25:
+	if fists > 0 and pull.length() > 0.25 * m:
 		velocity = velocity.lerp(pull / fists * 1.15, 1.0 - exp(-13.0 * dt))
-	velocity = velocity.limit_length(6.5 if deep > 0.6 else 22.0)
+	velocity = velocity.limit_length(6.5 * m if deep > 0.6 else 22.0)
 
 
 ## Trampolines, awnings and other things that throw you back up.
 func _bounce(power: float) -> void:
 	if velocity.y > 2.0:
 		return
+	power *= sqrt(Game.t("gravity") * Game.m / 8.5)   # always throws you equally high
 	velocity.y = clampf(absf(velocity.y) * 0.9, power, power * 1.6)
 	on_ground = false
 	_powered = true
@@ -326,7 +347,7 @@ func _steer(dt: float) -> void:
 	if look.length() < 0.3:
 		return
 	look = look.normalized()
-	if speed > 1.5 and flat_v.normalized().dot(look) > -0.2:
+	if speed > 1.5 * Game.m and flat_v.normalized().dot(look) > -0.2:
 		var ang: float = flat_v.signed_angle_to(look, Vector3.UP)
 		flat_v = flat_v.rotated(Vector3.UP, clampf(ang, -1.0, 1.0) * Game.t("air") * 1.6 * dt)
 	velocity.x = flat_v.x
@@ -360,17 +381,18 @@ func _best_push() -> Vector3:
 func _launch(v: Vector3) -> void:
 	_contact = false
 	_hist.clear()
-	if v.length() < 0.5 or (_travel.length() < 0.10 and _contact_t < 0.2):   # just planting a hand stops you
+	var m: float = Game.m
+	if v.length() < 0.5 * m or (_travel.length() < 0.10 * m and _contact_t < 0.2):   # just planting a hand stops you
 		velocity = Vector3.ZERO
 		return
 	_powered = true
 	_push_t = 0.0
 	velocity = v * Game.t("jump")
 	# quick pushes while running add to the speed you already had
-	if _contact_t < 0.30 and v.length() > PUSH_MIN:
+	if _contact_t < 0.30 and v.length() > PUSH_MIN * m:
 		velocity += v.normalized() * maxf(0.0, _carry.dot(v.normalized())) * Game.t("keep")
-	velocity = velocity.limit_length(Game.t("max_speed"))
-	velocity.y = minf(velocity.y, 7.2)   # about 3 m straight up at most
+	velocity = velocity.limit_length(Game.t("max_speed") * m)
+	velocity.y = minf(velocity.y, 7.2 * m)   # about 3 of your metres straight up at most
 
 
 ## Moves the body, sliding along walls. Returns how far it really went.
@@ -392,7 +414,7 @@ func _slide(motion: Vector3, momentum: bool) -> Vector3:
 			if n.y > 0.5:
 				on_ground = true
 				# you only slide if your hands gave you speed; sitting down on a slope holds
-				if not _powered or velocity.length() < 0.45:
+				if not _powered or velocity.length() < 0.45 * Game.m:
 					_powered = false
 					velocity = Vector3.ZERO
 					break

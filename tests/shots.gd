@@ -16,6 +16,8 @@ const VIEWS: Array = [
 func _ready() -> void:
 	Game.saving = false
 	Game.fresh()
+	Game.tune = Game.TUNE_DEFAULT.duplicate()
+	Game.resize()
 	Game.cash = 640
 	Game.night = OS.has_environment("NIGHT")
 	Game.gear_saved = [{"k": "duffel", "s": "back"}]
@@ -37,7 +39,7 @@ func _ready() -> void:
 			(w.rooms[n] as Room)._t = 0.0
 		for i: int in 2:
 			var p: Hand = pl.hands[i]
-			p.ctrl.global_transform = pl.cam.global_transform * Transform3D(Basis.from_euler(Vector3(0.9, 0, 0)), Vector3(-0.22 if i == 0 else 0.22, -0.17, -0.40))
+			p.ctrl.global_transform = pl.cam.global_transform * Transform3D(Basis.from_euler(Vector3(0.9, 0, 0)), Vector3(-0.22 if i == 0 else 0.22, -0.17, -0.40) * Game.m)
 			p.pos = p.ctrl.global_position
 			p.state = Hand.FREE
 			p.visible = not (v[0] as String).begins_with("high")

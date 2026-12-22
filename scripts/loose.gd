@@ -34,13 +34,14 @@ func _ready() -> void:
 	physics_material_override = _grip
 	var mi: MeshInstance3D = MeshInstance3D.new()
 	mi.mesh = Models.get_mesh("loot_" + id)
+	mi.scale = Vector3.ONE * Gear.K
 	mi.visibility_range_end = 26.0
 	add_child(mi)
 	var cs: CollisionShape3D = CollisionShape3D.new()
 	var s: BoxShape3D = BoxShape3D.new()   # flat sides, so it lies still
-	s.size = (mi.mesh.get_aabb().size * 0.80).max(Vector3.ONE * 0.06)
+	s.size = (mi.mesh.get_aabb().size * 0.80 * Gear.K).max(Vector3.ONE * 0.04)
 	cs.shape = s
-	cs.position = mi.mesh.get_aabb().get_center()
+	cs.position = mi.mesh.get_aabb().get_center() * Gear.K
 	add_child(cs)
 	contact_monitor = true
 	max_contacts_reported = 1

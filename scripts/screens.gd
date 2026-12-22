@@ -66,17 +66,17 @@ static func help() -> Node3D:
 	return screen("screen_big", "help", 1.60, 0.90)
 
 
-## Four settings, five steps each. The middle one is how the game is meant to feel. Locked while you have stars.
+## Your size, speed, jump, gravity and turning, five steps each. The middle one feels like real life. Locked while you have stars.
 static func tuning() -> Node3D:
 	var root: Node3D = screen("screen_mid", "move", 1.50, 0.84)
-	var keys: Array[String] = ["jump", "speed", "gravity", "turn"]
-	for i: int in 4:
+	var keys: Array[String] = ["size", "speed", "jump", "gravity", "turn"]
+	for i: int in 5:
 		var key: String = keys[i]
-		var mid: Vector3 = Vector3(-0.525 + 0.35 * i, 0.0, FRONT)
+		var mid: Vector3 = Vector3(-0.562 + 0.278 * i, 0.0, FRONT)
 		if key == "turn":
 			var two: Array[PushButton] = []
 			for s: int in 2:
-				var b: PushButton = PushButton.make_touch(0.27, 0.145, OFF, ["Snap", "Smooth"][s], 0.050)
+				var b: PushButton = PushButton.make_touch(0.22, 0.145, OFF, ["Snap", "Smooth"][s], 0.050)
 				b.position = mid + Vector3(0, -0.045 - 0.175 * s, 0)
 				b.name = "Turn_%d" % s
 				root.add_child(b)
@@ -90,8 +90,8 @@ static func tuning() -> Node3D:
 		var bars: Array[PushButton] = []
 		for s: int in 5:
 			var h: float = 0.10 + 0.058 * s
-			var b: PushButton = PushButton.make_touch(0.048, h, OFF, "", 0.05)
-			b.position = mid + Vector3(-0.116 + 0.058 * s, -0.310 + h * 0.5, 0)
+			var b: PushButton = PushButton.make_touch(0.038, h, OFF, "", 0.05)
+			b.position = mid + Vector3(-0.094 + 0.047 * s, -0.310 + h * 0.5, 0)
 			b.name = "Feel_%s_%d" % [key, s]
 			root.add_child(b)
 			bars.append(b)

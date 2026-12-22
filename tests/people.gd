@@ -33,6 +33,8 @@ func rest_hands() -> void:
 func _ready() -> void:
 	Game.saving = false
 	Game.fresh()
+	Game.tune = Game.MOLEHAUL.duplicate()   # measured in the city's own metres; tests/size.gd tries the other sizes
+	Game.resize()
 	seed(3)
 	Game.gear_saved = [{"k": "duffel", "s": "back"}]
 	main = (load("res://main.tscn") as PackedScene).instantiate()

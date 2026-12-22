@@ -126,7 +126,7 @@ func _physics_process(dt: float) -> void:
 		var from: Vector3 = _was.get(hand, l)
 		_was[hand] = l
 		var over: bool = (absf(l.x) < plate.x + 0.012 and absf(l.y) < plate.y + 0.012) if plate != Vector2.ZERO else Vector2(l.x, l.y).length() < radius + 0.03
-		if over and l.z < 0.045 + Hand.RADIUS and l.z > -0.15:
+		if over and l.z < 0.045 + hand.thick() and l.z > -0.15:
 			# only a push from the front counts, or resting on it for a moment; brushing over it sideways doesn't
 			over_any = true
 			if not _inside and _rest < 0.3 and from.z - l.z < 0.5 * Vector2(from.x - l.x, from.y - l.y).length() + 0.0005:

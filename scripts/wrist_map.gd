@@ -213,7 +213,7 @@ static func reading_pose(at: Vector3) -> Transform3D:
 	var seen: Basis = Basis(Vector3(1, 0, 0), Vector3(0, 0.8, -0.6), Vector3(0, 0.6, 0.8))
 	var b: Basis = (seen * mine.transposed()).orthonormalized()
 	var d: Array = Models.json("watch")["at"]
-	return Transform3D(b, at - b * Vector3(float(d[0]), float(d[1]), float(d[2])))
+	return Transform3D(b, (at - b * Vector3(float(d[0]), float(d[1]), float(d[2]))) * Game.m)
 
 
 func _wrist() -> Transform3D:
@@ -253,7 +253,7 @@ func _tapped(dt: float) -> bool:
 	if not hit or _air < QUIET:
 		return false
 	var head: Vector3 = player.head_pos()
-	if not open and (w.basis.z.dot((head - w.origin).normalized()) < 0.30 or w.origin.y < head.y - 0.46):
+	if not open and (w.basis.z.normalized().dot((head - w.origin).normalized()) < 0.30 or w.origin.y < head.y - 0.46 * Game.m):
 		return false
 	_cool = 0.45
 	return true
@@ -266,7 +266,7 @@ func _physics_process(dt: float) -> void:
 		set_open(not open)
 	if open:
 		var w: Transform3D = _wrist()
-		_low = _low + dt if w.origin.y < player.head_pos().y - 0.50 or w.basis.z.dot((player.head_pos() - w.origin).normalized()) < -0.25 else 0.0
+		_low = _low + dt if w.origin.y < player.head_pos().y - 0.50 * Game.m or w.basis.z.normalized().dot((player.head_pos() - w.origin).normalized()) < -0.25 else 0.0
 		if player.hands[0].state != Hand.FREE or player.hands[0].gear != null or _low > 0.35:
 			set_open(false)
 		else:
@@ -355,11 +355,11 @@ func _hover(k: float) -> void:
 	var head: Vector3 = player.head_pos()
 	var away: Vector3 = (w - head) * Vector3(1, 0, 1)
 	away = away.normalized() if away.length() > 0.05 else -player.cam.global_basis.z
-	var at: Vector3 = w + Vector3.UP * 0.135 + away * 0.07
+	var at: Vector3 = w + (Vector3.UP * 0.135 + away * 0.07) * Game.m
 	var to_eye: Vector3 = (head - at).normalized()
 	var axis: Vector3 = Vector3.UP.cross(to_eye)
 	var lean: Basis = Basis(axis.normalized(), minf(Vector3.UP.angle_to(to_eye) * 0.62, 0.85)) if axis.length() > 0.01 else Basis.IDENTITY
-	global_transform = Transform3D(Basis(global_basis.orthonormalized().get_rotation_quaternion().slerp(lean.get_rotation_quaternion(), k)), global_position.lerp(at, k))
+	global_transform = Transform3D(Basis(global_basis.orthonormalized().get_rotation_quaternion().slerp(lean.get_rotation_quaternion(), k)).scaled(Vector3.ONE * Game.m), global_position.lerp(at, k))
 
 
 func _process(dt: float) -> void:
@@ -397,7 +397,7 @@ func _draw_zones() -> void:
 func _draw_signs() -> void:
 	var mm: MultiMesh = _signs.multimesh
 	var n: int = 0
-	var eye: Basis = global_basis.inverse() * player.cam.global_basis
+	var eye: Basis = global_basis.orthonormalized().inverse() * player.cam.global_basis
 	var put: Callable = func(p: Vector3, which: int, high: float, size: float, k: int) -> int:
 		if k >= mm.instance_count:
 			return k

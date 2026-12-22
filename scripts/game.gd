@@ -14,21 +14,27 @@ const GOODS: Dictionary = {
 	"duffel": {"name": "Duffel bag", "kind": "bag", "slots": 40},
 }
 
-## How you move. The numbers are Molehaul's and stay that way; the screen in the hideout changes them for you.
-const TUNE_DEFAULT: Dictionary = {"jump": 1.15, "push": 1.0, "max_speed": 10.0, "gravity": 8.5, "air": 0.35,
-	"arm": 1.0, "friction": 4.0, "keep": 0.35, "snap": 0.55, "turn": 0.0}
+## How you move and how big you are. Everything here is in real metres and seconds, the way you feel them; the screen in the hideout changes them.
+## The middle steps are the owner's own choice after his first test (23 December 2026): slow, low jumps and strong gravity feel real.
+const TUNE_DEFAULT: Dictionary = {"jump": 0.90, "push": 0.90, "max_speed": 7.0, "gravity": 12.0, "air": 0.35,
+	"arm": 1.0, "friction": 4.0, "keep": 0.35, "snap": 0.55, "turn": 0.0, "size": 0.68}
+## Molehaul's numbers, for the tests that check that moving still works exactly as it did there.
+const MOLEHAUL: Dictionary = {"jump": 1.15, "push": 1.0, "max_speed": 10.0, "gravity": 8.5, "air": 0.35,
+	"arm": 1.0, "friction": 4.0, "keep": 0.35, "snap": 0.55, "turn": 0.0, "size": 1.0}
 const TUNE_LIMITS: Dictionary = {
-	"jump": [0.8, 2.5, 0.1], "push": [0.6, 1.6, 0.1], "max_speed": [4.0, 18.0, 1.0], "gravity": [4.0, 14.0, 0.5], "air": [0.0, 1.0, 0.05],
-	"arm": [0.8, 1.5, 0.1], "friction": [0.5, 10.0, 0.5], "keep": [0.0, 0.8, 0.05], "snap": [0.2, 0.9, 0.05], "turn": [0.0, 1.0, 1.0],
+	"jump": [0.6, 2.5, 0.1], "push": [0.6, 1.6, 0.1], "max_speed": [4.0, 18.0, 1.0], "gravity": [4.0, 18.0, 0.5], "air": [0.0, 1.0, 0.05],
+	"arm": [0.8, 1.5, 0.1], "friction": [0.5, 10.0, 0.5], "keep": [0.0, 0.8, 0.05], "snap": [0.2, 0.9, 0.05], "turn": [0.0, 1.0, 1.0], "size": [0.45, 1.0, 0.01],
 }
 const FEEL: Dictionary = {
-	"jump": {"jump": [0.9, 1.0, 1.15, 1.35, 1.6]}, "gravity": {"gravity": [6.0, 7.0, 8.5, 10.0, 12.0]},
-	"speed": {"max_speed": [7.0, 8.5, 10.0, 12.0, 15.0], "push": [0.90, 0.95, 1.0, 1.06, 1.12]},
+	"jump": {"jump": [0.70, 0.80, 0.90, 1.05, 1.25]}, "gravity": {"gravity": [8.5, 10.0, 12.0, 14.0, 16.5]},
+	"speed": {"max_speed": [5.5, 6.2, 7.0, 8.5, 10.0], "push": [0.80, 0.85, 0.90, 0.95, 1.0]},
+	"size": {"size": [0.50, 0.58, 0.68, 0.82, 1.0]},   # how much of the city one real metre is: at 0.68 doors, cars and floors are life-size
 }
 
 var cash: int = 0
 var health: float = 100.0
 var night: bool = false
+var m: float = 0.68          ## how much of the city one of your metres is (your size)
 var stars: int = 0:          ## how badly the cops want you, 0 to 6
 	set(v):
 		var more: bool = v > stars
@@ -156,6 +162,7 @@ func set_feel(what: String, step: int) -> bool:
 		return false
 	for key: String in (FEEL[what] as Dictionary).keys():
 		tune[key] = float(FEEL[what][key][clampi(step, 0, 4)])
+	resize()
 	done()
 	return true
 
@@ -170,6 +177,17 @@ func set_turning(smooth: bool) -> bool:
 
 func t(key: String) -> float:
 	return float(tune[key])
+
+
+## Works out your size again after a setting has changed.
+func resize() -> void:
+	m = float(tune["size"])
+
+
+## How big your body is, compared with how it was first built. Your eyes are about 0.78 of your own metres above the ground,
+## so your hands always reach it; only a giant has to bend down.
+func body() -> float:
+	return minf(1.0, 0.78 * m / 0.56)
 
 
 # --- saving ---------------------------------------------------------------
@@ -249,6 +267,7 @@ func from_dict(d: Dictionary) -> void:
 	for k: String in TUNE_DEFAULT.keys():
 		var lim: Array = TUNE_LIMITS[k]
 		tune[k] = clampf(float(tn.get(k, TUNE_DEFAULT[k])), float(lim[0]), float(lim[1]))
+	resize()
 	gear_saved = []
 	for g: Variant in d.get("gear", []):
 		if g is Dictionary and GOODS.has(str((g as Dictionary).get("k", ""))):

@@ -27,6 +27,8 @@ func _ready() -> void:
 	seed(9)
 	Game.saving = false
 	Game.fresh()
+	Game.tune = Game.MOLEHAUL.duplicate()   # measured in the city's own metres; tests/size.gd tries the other sizes
+	Game.resize()
 	main = (load("res://main.tscn") as PackedScene).instantiate()
 	add_child(main)
 	pl = main.get("player")

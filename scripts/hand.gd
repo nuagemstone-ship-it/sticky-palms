@@ -8,6 +8,7 @@ extends Node3D
 
 enum { FREE, TOUCH, GRAB, GLIDE }
 
+## All of these are in your own metres; times Game.m they are metres of the city.
 const RADIUS: float = 0.075
 const STICK: float = 0.012        ## lift off this far and the hand lets go
 const GRAB_REACH: float = 0.09    ## extra reach when squeezing grip
@@ -69,13 +70,25 @@ func setup(p: Node3D, c: XRController3D, is_left: bool) -> void:
 	_hand.build(is_left)
 	add_child(_hand)
 	watch = _hand.watch
+	fit()
 	reset()
 
 
+## Your hands are always as big as your real ones, whatever size you are in the city.
+func fit() -> void:
+	_shape.radius = RADIUS * Game.m
+	_hand.scale = Vector3.ONE * Game.m
+
+
+## How thick the hand is in the city.
+func thick() -> float:
+	return RADIUS * Game.m
+
+
 func target() -> Vector3:
-	var chest: Vector3 = player.head_pos() + Vector3.DOWN * 0.22
+	var chest: Vector3 = player.head_pos() + Vector3.DOWN * 0.22 * Game.m
 	var off: Vector3 = (ctrl.global_position - chest) * Game.t("arm")
-	return chest + off.limit_length(1.25)
+	return chest + off.limit_length(1.25 * Game.m)
 
 
 func reset() -> void:
@@ -84,7 +97,7 @@ func reset() -> void:
 	pos = target()
 	_last_local = pos - player.head_pos()
 	if is_inside_tree() and player.is_inside_tree():
-		pos = _sweep(player.head_pos() + Vector3.DOWN * 0.1, pos)[0]   # never start behind a wall
+		pos = _sweep(player.head_pos() + Vector3.DOWN * 0.1 * Game.m, pos)[0]   # never start behind a wall
 	_last_pos = pos
 
 
@@ -99,10 +112,10 @@ func _sweep(a: Vector3, b: Vector3) -> Array:
 	var way: Vector3 = (r[0] as Vector3) - a
 	if way.length_squared() < 1e-9:
 		return r
-	var h: Dictionary = _space().intersect_ray(PhysicsRayQueryParameters3D.create(a, (r[0] as Vector3) + way.normalized() * RADIUS * 0.85, 1))
+	var h: Dictionary = _space().intersect_ray(PhysicsRayQueryParameters3D.create(a, (r[0] as Vector3) + way.normalized() * thick() * 0.85, 1))
 	if h.is_empty() or (h["normal"] as Vector3).dot(way) >= 0.0:
 		return r
-	return [(h["position"] as Vector3) + (h["normal"] as Vector3) * (RADIUS + 0.002), true, h["normal"]]
+	return [(h["position"] as Vector3) + (h["normal"] as Vector3) * (thick() + 0.002), true, h["normal"]]
 
 
 func _roll(a: Vector3, b: Vector3) -> Array:
@@ -135,7 +148,7 @@ func _roll(a: Vector3, b: Vector3) -> Array:
 ## The wall or ground within reach of p, or an empty dictionary.
 func _wall(p: Vector3, extra: float) -> Dictionary:
 	var s: SphereShape3D = SphereShape3D.new()
-	s.radius = RADIUS + extra
+	s.radius = (RADIUS + extra) * Game.m
 	var q: PhysicsShapeQueryParameters3D = PhysicsShapeQueryParameters3D.new()
 	q.shape = s
 	q.collision_mask = 1
@@ -151,10 +164,11 @@ func _can_grab() -> bool:
 	if r.is_empty():
 		return false
 	var n: Vector3 = r["normal"]
-	return n.y < FLOOR_Y or pos.y > player.head_pos().y - 0.40
+	return n.y < FLOOR_Y or pos.y > player.head_pos().y - 0.40 * Game.m
 
 
 func solve(dt: float) -> void:
+	var m: float = Game.m
 	var to: Vector3 = target()
 	var local: Vector3 = to - player.head_pos()
 	hand_vel = hand_vel.lerp((local - _last_local) / dt, 0.5)
@@ -168,7 +182,7 @@ func solve(dt: float) -> void:
 		_since_grip = 9.0   # reaching for something on a ledge takes the thing, not the ledge
 
 	if state == GRAB:
-		if grip and pos.distance_to(to) < BREAK_DIST * 1.6 and not _wall(pos, GRAB_REACH + 0.08).is_empty():
+		if grip and pos.distance_to(to) < BREAK_DIST * 1.6 * m and not _wall(pos, GRAB_REACH + 0.08).is_empty():
 			push = pos - to
 			return
 		state = FREE
@@ -183,18 +197,18 @@ func solve(dt: float) -> void:
 	if state == TOUCH:
 		var off: Vector3 = to - pos
 		var way: Array = _sweep(pos, to)
-		var blocked: bool = way[1] and (way[0] as Vector3).distance_to(pos) < 0.05
-		if off.length() < BREAK_DIST and (blocked or (off.length() < 0.16 and not _wall(to, STICK).is_empty())):
+		var blocked: bool = way[1] and (way[0] as Vector3).distance_to(pos) < 0.05 * m
+		if off.length() < BREAK_DIST * m and (blocked or (off.length() < 0.16 * m and not _wall(to, STICK).is_empty())):
 			if normal.y < FLOOR_Y:   # an empty hand can push off a wall, but slides down if you just lean on it
 				_sag = minf(_sag + 16.0 * dt, 6.0)
 				if _sag > 1.0:
-					pos = _sweep(pos, pos + Vector3.DOWN * (_sag - 1.0) * dt)[0]
+					pos = _sweep(pos, pos + Vector3.DOWN * (_sag - 1.0) * m * dt)[0]
 			push = pos - to
 			return
 		state = FREE
 
-	if pos.distance_to(to) > BREAK_DIST:
-		pos = player.head_pos() + Vector3.DOWN * 0.15
+	if pos.distance_to(to) > BREAK_DIST * m:
+		pos = player.head_pos() + Vector3.DOWN * 0.15 * m
 	var r: Array = _sweep(pos, to)
 	pos = r[0]
 	if not r[1]:
@@ -206,7 +220,7 @@ func solve(dt: float) -> void:
 		return   # the hand with a tool or bag never catches on walls, so you can swing freely
 	if state == GLIDE:
 		# still brushing along after a push: only catch again if you clearly push again
-		if _glide_t < 0.10 or hand_vel.dot(-normal) < 0.9:
+		if _glide_t < 0.10 or hand_vel.dot(-normal) < 0.9 * m:
 			var rest: Vector3 = to - pos
 			pos = _sweep(pos, pos + rest - normal * rest.dot(normal))[0]
 			push = normal * maxf(0.0, (pos - to).dot(normal))
@@ -216,7 +230,7 @@ func solve(dt: float) -> void:
 	push = pos - to
 	if _touch_cool <= 0.0:
 		_touch_cool = 0.12
-		var hard: float = clampf(speed / 4.0, 0.1, 1.0)
+		var hard: float = clampf(speed / (4.0 * m), 0.1, 1.0)
 		Sfx.play(player.ground_sound(pos), pos, linear_to_db(hard) - 2.0, 0.10)
 		buzz(0.15 + 0.5 * hard, 0.03)
 
@@ -235,7 +249,7 @@ func buzz(amp: float, secs: float) -> void:
 ## Where the hand is drawn: free hands follow the controller exactly, planted ones stay where they are.
 func shown() -> Vector3:
 	var to: Vector3 = target()
-	return to if state == FREE and pos.distance_to(to) < 0.25 else pos
+	return to if state == FREE and pos.distance_to(to) < 0.25 * Game.m else pos
 
 
 func hand_xf() -> Transform3D:
@@ -248,7 +262,7 @@ func fingertip() -> Vector3:
 
 
 func palm() -> Vector3:
-	return hand_xf() * Vector3(0.012 if left else -0.012, -0.03, -0.012)
+	return hand_xf() * (Vector3(0.012 if left else -0.012, -0.03, -0.012) * Game.m)
 
 
 ## Whatever loose thing is in this hand is gone.
@@ -282,7 +296,7 @@ func handle_items(dt: float) -> void:
 	if held != null and not is_instance_valid(held):
 		held = null
 	var behind: bool = player.is_behind(pos)
-	if behind and not _behind and state == FREE and speed < 4.0 and ((gear != null and gear.kind == "bag") or (gear == null and held == null and Game.worn != null)):
+	if behind and not _behind and state == FREE and speed < 4.0 * Game.m and ((gear != null and gear.kind == "bag") or (gear == null and held == null and Game.worn != null)):
 		buzz(0.25, 0.03)   # a little tick: your bag is right here
 	_behind = behind
 	if gear != null and not gear.locked and not grip:
@@ -304,12 +318,12 @@ func handle_items(dt: float) -> void:
 func _thing_near() -> bool:
 	if held != null or gear != null or doll != null:
 		return false
-	if Game.crowd != null and not Game.crowd.within_reach(palm(), 0.07).is_empty():
+	if Game.crowd != null and not Game.crowd.within_reach(palm(), 0.09 * Game.m).is_empty():
 		return true
 	if _bag_behind():
 		return true
-	var g: Gear = Gear.nearest(get_tree(), palm(), 0.16)
-	return g != null or Loose.nearest(get_tree(), palm(), 0.20) != null
+	var g: Gear = Gear.nearest(get_tree(), palm(), 0.16 * Game.m)
+	return g != null or Loose.nearest(get_tree(), palm(), 0.20 * Game.m) != null
 
 
 ## Is this hand reaching for the bag? Not while you hang on a wall, and not if there is a wall to hold on to right there.
@@ -319,16 +333,17 @@ func _bag_behind() -> bool:
 
 ## Grip picks up whatever is closest: the bag over your shoulder, a tool, or something loose.
 func _pick_up() -> void:
-	if speed > 3.5:
+	var m: float = Game.m
+	if speed > 3.5 * m:
 		return
 	if _bag_behind():
 		Game.worn.hold(self, false)
 		return
-	var it: Loose = Loose.nearest(get_tree(), palm(), 0.20)
-	var g: Gear = Gear.nearest(get_tree(), palm(), 0.16)
+	var it: Loose = Loose.nearest(get_tree(), palm(), 0.20 * m)
+	var g: Gear = Gear.nearest(get_tree(), palm(), 0.16 * m)
 	if g != null and g.state == Gear.HAND and g.hand == self:
 		g = null
-	if it != null and not it.in_hand and (g == null or it.global_position.distance_to(palm()) < g.dist(palm()) + 0.06):
+	if it != null and not it.in_hand and (g == null or it.global_position.distance_to(palm()) < g.dist(palm()) + 0.06 * m):
 		held = it
 		it.take()
 		# keep the exact angle you picked it up at; only its position snaps into your palm
@@ -338,7 +353,7 @@ func _pick_up() -> void:
 	elif g != null:
 		g.hold(self, false)
 	elif Game.crowd != null:   # nothing else there: maybe somebody's sleeve
-		var who: Array = Game.crowd.within_reach(palm(), 0.10)
+		var who: Array = Game.crowd.within_reach(palm(), 0.12 * m)
 		if not who.is_empty():
 			Game.crowd.grab(self, who)
 
@@ -349,22 +364,22 @@ func _let_go_of_gear() -> void:
 		g.to_back()
 		buzz(0.6, 0.08)
 		return
-	if g.kind != "bag" and world_vel.length() < 2.0:   # letting go of a tool at your hip hangs it there
+	if g.kind != "bag" and world_vel.length() < 2.0 * Game.m:   # letting go of a tool at your hip hangs it there
 		for i: int in 2:
-			if player.belt(i) == null and player.belt_pos(i).distance_to(pos) < 0.17:
+			if player.belt(i) == null and player.belt_pos(i).distance_to(pos) < 0.17 * Game.m:
 				g.to_belt(i)
 				buzz(0.4, 0.05)
 				return
 	g.drop(world_vel.limit_length(14.0) * 1.05, _spin.limit_length(18.0))
-	if world_vel.length() > 3.0:
+	if world_vel.length() > 3.0 * Game.m:
 		Sfx.play("whoosh", pos, -8.0)
 
 
 func _let_go_of_loose() -> void:
-	var into: Gear = Gear.bag_near(get_tree(), held.global_position, 0.26, self)
+	var into: Gear = Gear.bag_near(get_tree(), held.global_position, 0.26 * Game.m, self)
 	if into == null and _behind and Game.worn != null:   # dropped over your shoulder
 		into = Game.worn
-	if into != null and world_vel.length() < 3.5 and into.put_in(held.id, held.count) == 0:
+	if into != null and world_vel.length() < 3.5 * Game.m and into.put_in(held.id, held.count) == 0:
 		held.collect()
 		Sfx.play("bag_in", pos, -2.0)
 		buzz(0.5, 0.05)
@@ -376,7 +391,7 @@ func _let_go_of_loose() -> void:
 ## Everything in the hand follows it. Runs after your body has moved, so nothing lags behind.
 func carry(dt: float) -> void:
 	if held != null and is_instance_valid(held):
-		var goal: Vector3 = Vector3(0.05 if left else -0.05, -0.035, -0.012)
+		var goal: Vector3 = Vector3(0.05 if left else -0.05, -0.035, -0.012) * Game.m
 		_held_xf.origin = _held_xf.origin.lerp(goal, 1.0 - exp(-25.0 * dt))
 		held.global_transform = hand_xf() * _held_xf
 
