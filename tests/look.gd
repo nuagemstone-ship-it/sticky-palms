@@ -3,7 +3,7 @@ extends Node3D
 
 func _ready() -> void:
 	var m: Dictionary = {}
-	for k: String in ["prop", "leaves"]:
+	for k: String in ["prop", "leaves", "painted"]:
 		m[k] = ShaderMaterial.new()
 		(m[k] as ShaderMaterial).shader = load("res://scripts/%s.gdshader" % k)
 		for t: String in ["top_day", "top_night", "roofs"]:
@@ -13,6 +13,22 @@ func _ready() -> void:
 	var root: Vector3 = Vector3(0, 0.4, 66) if not OS.has_environment("AT") else Vector3.ZERO
 	for w: String in OS.get_environment("LOOK").split(","):
 		var a: PackedStringArray = w.split(":")
+		if a[0].begins_with("car"):   # painted copies
+			var mm: MultiMesh = MultiMesh.new()
+			mm.transform_format = MultiMesh.TRANSFORM_3D
+			mm.use_custom_data = true
+			mm.use_colors = true
+			mm.mesh = load("res://models/%s.res" % a[0])
+			mm.instance_count = 1
+			var c0: Color = Color(a[5]).srgb_to_linear() if a.size() > 5 else Color.WHITE
+			mm.set_instance_custom_data(0, c0)
+			mm.set_instance_color(0, Color.WHITE)
+			mm.set_instance_transform(0, Transform3D(Basis(Vector3.UP, float(a[3])), root + Vector3(float(a[1]), float(a[2]), 0)))
+			var mmi: MultiMeshInstance3D = MultiMeshInstance3D.new()
+			mmi.multimesh = mm
+			mmi.material_override = m["painted"]
+			add_child(mmi)
+			continue
 		var mi: MeshInstance3D = MeshInstance3D.new()
 		mi.mesh = load("res://models/%s.res" % a[0])
 		mi.material_override = m["leaves" if a[0].get_slice("_", 0) in ["tree", "hedge", "planter", "flowers"] or a[0] in ["bush_0", "bush_2"] else "prop"]

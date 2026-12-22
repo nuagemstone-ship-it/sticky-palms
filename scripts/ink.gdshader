@@ -15,7 +15,7 @@ void vertex() {
 	ink = COLOR.rgb * COLOR.rgb;
 	vec3 p = (MODELVIEW_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	vec3 n = mat3(MODELVIEW_MATRIX) * NORMAL;
-	float w = thick * (1.0 - smoothstep(9.0, 24.0, length(p)));
+	float w = thick * (1.0 - smoothstep(7.0, 18.0, length(p)));
 	p *= 1.0015;   // just behind the thing itself
 	vec4 c = PROJECTION_MATRIX * vec4(p, 1.0);
 	vec2 d = vec2(PROJECTION_MATRIX[0][0] * n.x, PROJECTION_MATRIX[1][1] * n.y) * VIEWPORT_SIZE;

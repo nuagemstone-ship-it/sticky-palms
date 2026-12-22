@@ -4,7 +4,7 @@ extends Place
 ## Everything was built by tools/citygen.py; this file shows the right parts and answers questions like "is this water?".
 
 const NEAR: float = 46.0        ## closer than this a block shows its windows, ledges and street furniture
-const INK: float = 40.0         ## the thin outline is only drawn this close
+const INK: float = 34.0         ## the thin outline is only drawn this close
 const HOME: Vector3 = Vector3(-112.7, 0.72, -10.3)   ## in the hideout: where a new game starts, and where you wake up after dying
 const HOME_FACING: float = 0.9
 const EDGE: float = 142.0       ## the sea ends here: you can't swim any further out
@@ -47,6 +47,7 @@ func _ready() -> void:
 	_show_city()
 	_solids()
 	_palms()
+	_cars()
 	_sky_and_air()
 	_beacon()
 	for n: String in data["rooms"].keys():
@@ -86,6 +87,8 @@ func _materials() -> void:
 	_mats["props"] = _shader("prop", {"source": 1, "clouds": clouds})
 	_mats["leaves"] = _shader("leaves", {"source": 1, "clouds": clouds, "leaves": load("res://city/leaves.res")})
 	_mats["palms"] = _shader("palm", {"source": 2, "clouds": clouds})
+	_mats["painted"] = _shader("painted", {"clouds": clouds, "top_day": top["top_day"], "top_night": top["top_night"], "roofs": top["roofs"]})
+	_mats["shadow"] = _shader("shadow", {"top_day": top["top_day"]})
 	_mats["ink"] = _shader("ink")
 	_mats["ink_leaves"] = _shader("ink", {"cards": true})
 	_mats["lines"] = _shader("lines")
@@ -207,6 +210,12 @@ func _palms() -> void:
 		ink.material_override = _mats["ink"]
 		add_child(ink)
 		_list(_ink, key[0]).append(ink)
+
+
+func _cars() -> void:
+	var p: Parked = Parked.new()
+	add_child(p)
+	p.build(data["parked"], _cell, _mats["painted"], _mats["ink"], _mats["shadow"], func(k: Vector2i, n: Node3D) -> void: _list(_near, k).append(n), func(k: Vector2i, n: Node3D) -> void: _list(_far, k).append(n), func(k: Vector2i, n: Node3D) -> void: _list(_ink, k).append(n))
 
 
 func _sky_and_air() -> void:

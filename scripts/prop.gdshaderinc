@@ -12,6 +12,9 @@ uniform sampler2D leaves : filter_linear_mipmap;
 varying vec2 card;
 varying vec3 crown;
 #endif
+#ifdef PAINT
+varying vec3 coat;                              // cars, clothes: each copy has its own colour
+#endif
 varying vec4 spot;                              // rgb = lamps around it at night, a = how much sun reaches it
 varying float shine;
 varying float inside;                           // 0 outside, above 0 = in a room, below 0 = baked inside (-1 - how much sky)
@@ -47,6 +50,9 @@ void vertex() {
 		VERTEX.x += UV.y * sin(TIME * 1.7 + at.x * 1.3 + at.z * 0.9);
 		VERTEX.z += UV.y * 0.7 * cos(TIME * 1.3 + at.x * 0.8 - at.z * 1.1);
 	}
+#ifdef PAINT
+	coat = mix(vec3(1.0), INSTANCE_CUSTOM.rgb, UV2.x);
+#endif
 #ifdef LEAVES
 	card = UV2;
 	crown = (MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz;
@@ -55,6 +61,9 @@ void vertex() {
 
 void fragment() {
 	vec3 paint_c = COLOR.rgb * tint;
+#ifdef PAINT
+	paint_c *= coat;
+#endif
 #ifdef LEAVES
 	vec4 leaf = texture(leaves, card);
 	if (leaf.a < 0.5) {
