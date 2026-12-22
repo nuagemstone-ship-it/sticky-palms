@@ -93,7 +93,19 @@ func _space() -> PhysicsDirectSpaceState3D:
 
 
 ## Moves a ball from a to b and stops at anything solid. Returns [end position, hit?, normal].
+## The engine's ball test now and then misses big flat things. A thin line down the middle never does, so it has the last word.
 func _sweep(a: Vector3, b: Vector3) -> Array:
+	var r: Array = _roll(a, b)
+	var way: Vector3 = (r[0] as Vector3) - a
+	if way.length_squared() < 1e-9:
+		return r
+	var h: Dictionary = _space().intersect_ray(PhysicsRayQueryParameters3D.create(a, (r[0] as Vector3) + way.normalized() * RADIUS * 0.85, 1))
+	if h.is_empty() or (h["normal"] as Vector3).dot(way) >= 0.0:
+		return r
+	return [(h["position"] as Vector3) + (h["normal"] as Vector3) * (RADIUS + 0.002), true, h["normal"]]
+
+
+func _roll(a: Vector3, b: Vector3) -> Array:
 	var q: PhysicsShapeQueryParameters3D = PhysicsShapeQueryParameters3D.new()
 	q.shape = _shape
 	q.collision_mask = 1

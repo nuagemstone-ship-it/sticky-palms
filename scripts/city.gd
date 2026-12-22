@@ -7,6 +7,7 @@ const NEAR: float = 46.0        ## closer than this a block shows its windows, l
 const INK: float = 34.0         ## the thin outline is only drawn this close
 const HOME: Vector3 = Vector3(-112.7, 0.72, -10.3)   ## in the hideout: where a new game starts, and where you wake up after dying
 const HOME_FACING: float = 0.9
+const PIECE: float = 5.5        ## the longest a solid box may be
 const EDGE: float = 142.0       ## the sea ends here: you can't swim any further out
 
 var data: Dictionary
@@ -28,6 +29,7 @@ var _cull_t: float = 0.0
 var _wet: bool = false
 var _t: float = 0.0
 var _boxes: Array[RID] = []
+var pieces: int = 0                     ## boxes you can touch
 var _land: Rect2
 var _beam: MeshInstance3D
 var _beam_at: Vector3
@@ -165,15 +167,23 @@ func _solids() -> void:
 		body.name = "Solid_" + a.replace(",", "_").replace("-", "m")
 		add_child(body)
 		for i: int in int(areas[a]):
-			var size: Vector3 = Vector3(b[o + 3], b[o + 4], b[o + 5])
+			var whole: Vector3 = Vector3(b[o + 3], b[o + 4], b[o + 5])
+			var at: Transform3D = Transform3D(Basis(Quaternion(b[o + 6], b[o + 7], b[o + 8], b[o + 9]).normalized()), Vector3(b[o], b[o + 1], b[o + 2]))
+			o += 10
+			# the physics engine loses track of hands on boxes longer than about 8 metres, so big ones are laid in pieces
+			var n: Vector3i = Vector3i((whole / PIECE).ceil()).max(Vector3i.ONE)
+			var size: Vector3 = whole / Vector3(n)
 			var k: Vector3i = Vector3i((size * 500.0).round())
 			if not shared.has(k):
 				var s: RID = PhysicsServer3D.box_shape_create()
 				PhysicsServer3D.shape_set_data(s, size * 0.5)
 				shared[k] = s
 				_boxes.append(s)
-			PhysicsServer3D.body_add_shape(body.get_rid(), shared[k], Transform3D(Basis(Quaternion(b[o + 6], b[o + 7], b[o + 8], b[o + 9]).normalized()), Vector3(b[o], b[o + 1], b[o + 2])))
-			o += 10
+			for x: int in n.x:
+				for y: int in n.y:
+					for z: int in n.z:
+						PhysicsServer3D.body_add_shape(body.get_rid(), shared[k], at * Transform3D(Basis.IDENTITY, (Vector3(x, y, z) + Vector3.ONE * 0.5) * size - whole * 0.5))
+						pieces += 1
 
 
 func _exit_tree() -> void:
