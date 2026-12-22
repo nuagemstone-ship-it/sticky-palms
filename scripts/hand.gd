@@ -34,6 +34,8 @@ var speed: float = 0.0               ## how fast you are moving this hand, m/s
 var hand_vel: Vector3 = Vector3.ZERO ## the hand's movement relative to your body
 var held: Loose = null               ## a loose thing in this hand
 var gear: Gear = null                ## a tool or your bag in this hand
+var doll: Doll = null                ## somebody you are holding on to
+var piece: int = 0                   ## ... and by what: an arm, a leg, the shirt
 
 var touching: bool:
 	get: return state == TOUCH
@@ -131,7 +133,7 @@ func _wall(p: Vector3, extra: float) -> Dictionary:
 
 ## You can grip walls, roofs and ledges, but not the ground you stand on.
 func _can_grab() -> bool:
-	if held != null or (gear != null and not gear.locked):
+	if held != null or doll != null or (gear != null and not gear.locked):
 		return false
 	var r: Dictionary = _wall(pos, GRAB_REACH)
 	if r.is_empty():
@@ -273,7 +275,11 @@ func handle_items(dt: float) -> void:
 	_behind = behind
 	if gear != null and not gear.locked and not grip:
 		_let_go_of_gear()
-	if grip_edge and held == null and gear == null and state != GRAB:
+	if doll != null and (not grip or doll.who == null or doll.held.get(piece) != self):
+		if Game.crowd != null:
+			Game.crowd.let_go(self)
+		doll = null
+	if grip_edge and held == null and gear == null and doll == null and state != GRAB:
 		_pick_up()
 	if trigger_edge and gear != null and gear.kind != "bag":
 		gear.use_start()
@@ -284,8 +290,10 @@ func handle_items(dt: float) -> void:
 
 
 func _thing_near() -> bool:
-	if held != null or gear != null:
+	if held != null or gear != null or doll != null:
 		return false
+	if Game.crowd != null and not Game.crowd.within_reach(palm(), 0.07).is_empty():
+		return true
 	if _bag_behind():
 		return true
 	var g: Gear = Gear.nearest(get_tree(), palm(), 0.16)
@@ -317,6 +325,10 @@ func _pick_up() -> void:
 		buzz(0.4, 0.04)
 	elif g != null:
 		g.hold(self, false)
+	elif Game.crowd != null:   # nothing else there: maybe somebody's sleeve
+		var who: Array = Game.crowd.within_reach(palm(), 0.10)
+		if not who.is_empty():
+			Game.crowd.grab(self, who)
 
 
 func _let_go_of_gear() -> void:
@@ -404,7 +416,7 @@ func _fingers(dt: float) -> void:
 	var t_near: bool = pressed("trigger_touch") or t > 0.05
 	var th_near: bool = pressed("ax_touch") or pressed("by_touch") or pressed("primary_touch")
 	var want: Array[float] = [0.55 if th_near else 0.0, maxf(0.22 if t_near else 0.0, t), g]
-	if gear != null or held != null:
+	if gear != null or held != null or doll != null:
 		var k: float = 0.86 if gear != null else 0.52
 		want = [0.6, maxf(0.30 + 0.6 * t if gear != null and gear.info.has("trigger") else k, t * 0.95), k]
 	elif state == GRAB:

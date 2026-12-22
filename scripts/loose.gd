@@ -21,7 +21,7 @@ static func make(item: String) -> Loose:
 func _ready() -> void:
 	add_to_group("loose")
 	collision_layer = 2
-	collision_mask = 1
+	collision_mask = 1 | 8
 	mass = 0.6
 	continuous_cd = true
 	linear_damp = 0.35
@@ -48,13 +48,15 @@ func _ready() -> void:
 	set_physics_process(not freeze)
 
 
-func _clink(_o: Node) -> void:
+func _clink(o: Node) -> void:
+	hits_somebody(self, o, 0.6)
 	if _clinks < 3 and linear_velocity.length() > 0.7:
 		_clinks += 1
 		Sfx.play("clack", global_position, clampf(linear_velocity.length() * 2.0 - 14.0, -14.0, -3.0), 0.2)
 
 
 func _physics_process(dt: float) -> void:
+	set_meta("fast", linear_velocity)
 	if freeze or sleeping:
 		_was = global_position
 	else:
@@ -77,6 +79,19 @@ static func keep_out_of_walls(b: RigidBody3D, was: Vector3) -> Vector3:
 			b.global_position = now
 			b.linear_velocity = b.linear_velocity.slide(n) * 0.5
 	return now
+
+
+## Something you threw lands on somebody. heavy: 0 to 1.
+static func hits_somebody(b: RigidBody3D, o: Node, heavy: float) -> void:
+	var v: Vector3 = b.get_meta("fast", Vector3.ZERO)   # how fast it was just before
+	if Game.crowd == null or not o.has_meta("person") or v.length() < 2.2:
+		return
+	var p: Person = o.get_meta("person")
+	if v.length() * heavy > 2.6:
+		Game.crowd.knock(p, v * 0.45 * (0.6 + heavy) + Vector3.UP * 0.8, 4.0 + v.length() * heavy, "hit")
+	else:
+		p.stumble(v)
+		p.scare(0.4, Game.crowd.eye, "shove", true)
 
 
 static func nearest(tree: SceneTree, p: Vector3, reach: float) -> Loose:

@@ -43,7 +43,7 @@ static func make(what: String) -> Gear:
 func _ready() -> void:
 	add_to_group("gear")
 	collision_layer = 2
-	collision_mask = 1
+	collision_mask = 1 | 8
 	mass = 1.5
 	continuous_cd = true
 	linear_damp = 0.05
@@ -85,7 +85,8 @@ func _apply() -> void:
 	visible = state != BACK
 
 
-func _bump(_o: Node) -> void:
+func _bump(o: Node) -> void:
+	Loose.hits_somebody(self, o, 1.0)
 	if _clinks < 4 and linear_velocity.length() > 0.8:
 		_clinks += 1
 		Sfx.play("thud_soft" if kind == "bag" else "thud_metal", global_position, clampf(linear_velocity.length() * 2.0 - 12.0, -12.0, 0.0), 0.12)
@@ -203,6 +204,7 @@ func use_end() -> void:     ## trigger let go
 
 
 func _physics_process(_dt: float) -> void:
+	set_meta("fast", linear_velocity)
 	_was = Loose.keep_out_of_walls(self, _was) if state == LOOSE and not freeze and not sleeping else global_position
 
 

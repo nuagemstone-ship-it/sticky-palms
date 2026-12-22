@@ -53,6 +53,15 @@ func _ready() -> void:
 			holo._from = Vector3.INF
 			holo._guide()
 		pl._fade_a = 0.0
+		if w.crowd != null:   # a fresh crowd around every picture
+			for p: Person in w.crowd.people.duplicate():
+				w.crowd.remove(p)
+			w.crowd._filled = false
+			w.crowd._new_t = 0.0
+			while not w.crowd.ways.ready_yet():
+				await get_tree().process_frame
+			for i: int in 60:
+				await get_tree().process_frame
 		for i: int in 30 if holo.open else 5:
 			await get_tree().process_frame
 		w._cull_t = 0.0

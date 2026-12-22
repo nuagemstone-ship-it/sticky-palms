@@ -7,12 +7,17 @@ const RAW := "res://tools/raw/"
 
 func _init() -> void:
 	var only: String = OS.get_environment("ONLY")
+	if only == "ways":
+		_ways()
+		quit()
+		return
 	if only != "models":
 		DirAccess.make_dir_recursive_absolute(ProjectSettings.globalize_path("res://city"))
 		if only != "layout":
 			_looks()
 		_maps()
 		_city()
+		_ways()
 	if only != "city" and only != "layout":
 		_models()
 		_acts()
@@ -147,6 +152,37 @@ func _city() -> void:
 	j.erase("solids")
 	var out: FileAccess = FileAccess.open("res://city/city.json", FileAccess.WRITE)
 	out.store_string(JSON.stringify(j))
+
+
+## Free ground for people and cops (tools/ways.py): pavements and streets apart, because crossing a street costs more.
+func _ways() -> void:
+	var j: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(RAW + "city/ways.json"))
+	var all: PackedVector3Array = PackedVector3Array()
+	for a: Array in j["v"]:
+		all.append(Vector3(float(a[0]), float(a[1]), float(a[2])))
+	for k: String in ["walk", "road"]:
+		var m: NavigationMesh = NavigationMesh.new()
+		m.cell_size = 0.1
+		m.cell_height = 0.1
+		var v: PackedVector3Array = PackedVector3Array()
+		var used: Dictionary = {}
+		var polys: Array[PackedInt32Array] = []
+		for p: Array in j[k]:
+			var q: PackedInt32Array = PackedInt32Array()
+			for i: Variant in p:
+				if not used.has(int(i)):
+					used[int(i)] = v.size()
+					v.append(all[int(i)])
+				q.append(used[int(i)])
+			polys.append(q)
+		m.vertices = v
+		for q: PackedInt32Array in polys:
+			m.add_polygon(q)
+		ResourceSaver.save(m, "res://city/ways_%s.res" % k, ResourceSaver.FLAG_COMPRESS)
+	var s: Resource = Resource.new()
+	s.set_meta("at", FileAccess.get_file_as_bytes(RAW + "city/spots.bin").to_float32_array())
+	ResourceSaver.save(s, "res://city/spots.res", ResourceSaver.FLAG_COMPRESS)
+	print("saved ways")
 
 
 func _models() -> void:

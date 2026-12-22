@@ -43,11 +43,13 @@ var saving: bool = true
 var gear_saved: Array = []   ## what the city has to put back when the game starts
 var worn: Gear = null        ## the duffel bag on your back
 var player: Player = null
+var crowd: Crowd = null       ## everybody in the city
 var car: Node3D = null       ## your own car, if you have one
 var zones: Array[Dictionary] = []      ## for the wrist map: {"at": Vector3, "r": metres}, where cops search and where it is still hot
 var spotted: Array[Vector3] = []       ## cops you have really seen
 var _dirty: float = -1.0
 var _beat: float = 0.0
+var _hurt_t: float = 0.0
 
 
 func _ready() -> void:
@@ -78,6 +80,22 @@ func value_of(id: String) -> int:
 
 func has_item(id: String) -> bool:
 	return ITEMS.has(id)
+
+
+## Something hits you. With no health left you wake up in the hideout, with less money and without what you carried.
+func hurt(amount: float) -> void:
+	if player == null or health <= 0.0:
+		return
+	health = maxf(0.0, health - amount)
+	_hurt_t = 6.0
+	for h: Hand in player.hands:
+		h.buzz(clampf(amount / 30.0, 0.35, 1.0), 0.14)
+	if health <= 0.0:
+		cash -= int(cash * 0.25)
+		stars = 0
+		player.wake_up(City.HOME, Player.Why.DIED)
+		health = 100.0
+	done()
 
 
 ## Caught or dead: everything you were carrying is gone. The bag itself stays yours, empty.
@@ -168,6 +186,11 @@ func dirty() -> void:
 
 func _process(dt: float) -> void:
 	_beat += dt
+	if _hurt_t > 0.0:
+		_hurt_t -= dt
+	elif health < 60.0:   # you catch your breath, but only a snack makes you as good as new
+		health = minf(60.0, health + dt * 4.0)
+		changed.emit()
 	if _beat > (3.0 if wanted() else 20.0):   # where you are is saved too, more often when they are after you
 		_beat = 0.0
 		dirty()

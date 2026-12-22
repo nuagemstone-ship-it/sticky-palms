@@ -11,6 +11,7 @@ const EDGE: float = 142.0       ## the sea ends here: you can't swim any further
 
 var data: Dictionary
 var player: Player
+var crowd: Crowd                        ## everybody who walks about here
 var env: Environment
 var rooms: Dictionary = {}              ## name -> Room, only drawn when you are close
 var night: bool = false
@@ -55,6 +56,9 @@ func _ready() -> void:
 		rooms[n] = r
 		add_child(r)
 	_closed_doors()
+	crowd = Crowd.new()
+	crowd.city = self
+	add_child(crowd)
 	set_night(Game.night)
 	Game.night_changed.connect(set_night)
 	_spawn_gear.call_deferred()
@@ -294,6 +298,8 @@ func set_night(on: bool) -> void:
 		(_mats[n] as ShaderMaterial).set_shader_parameter("night", k)
 	Models.set_all("night", k)
 	Glass.set_night(k)
+	if crowd != null and crowd.is_node_ready():
+		crowd.set_night(on)
 	var haze: Color = Color(0.085, 0.10, 0.20) if on else Color(0.72, 0.88, 0.93)
 	env.fog_light_color = haze
 	env.background_color = haze
