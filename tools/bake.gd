@@ -15,6 +15,7 @@ func _init() -> void:
 		_city()
 	if only != "city" and only != "layout":
 		_models()
+		_acts()
 	quit()
 
 
@@ -179,6 +180,15 @@ func _models() -> void:
 	print("saved models: ", count, ", triangles: ", tris)
 
 
+## How people move (tools/acts.py): one row of bones per frame.
+func _acts() -> void:
+	var j: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(RAW + "city/acts.json"))
+	var by: PackedByteArray = FileAccess.get_file_as_bytes(RAW + "city/acts.bin")
+	ResourceSaver.save(Image.create_from_data(int(j["w"]), int(j["h"]), false, Image.FORMAT_RGBAH, by), "res://models/acts.res", ResourceSaver.FLAG_COMPRESS)
+	var out: FileAccess = FileAccess.open("res://models/acts.json", FileAccess.WRITE)
+	out.store_string(JSON.stringify(j))
+
+
 func _mesh(n: String, d: Dictionary, bone: int, flip: bool) -> void:
 	var dv: PackedFloat32Array = d["v"]
 	var dn: PackedFloat32Array = d["n"]
@@ -215,6 +225,14 @@ func _mesh(n: String, d: Dictionary, bone: int, flip: bool) -> void:
 	arr[Mesh.ARRAY_TEX_UV] = uv
 	arr[Mesh.ARRAY_TEX_UV2] = uv2
 	arr[Mesh.ARRAY_INDEX] = idx
+	if d.has("k"):   # people: two bones and the share of the first, moved by the graphics chip
+		var dk: PackedFloat32Array = d["k"]
+		var cu: PackedFloat32Array = PackedFloat32Array()
+		cu.resize(v.size() * 2)
+		for i: int in map.keys():
+			cu[int(map[i]) * 2] = dk[i * 2]
+			cu[int(map[i]) * 2 + 1] = dk[i * 2 + 1]
+		arr[Mesh.ARRAY_CUSTOM0] = cu
 	if d.has("w"):   # skin that follows bones
 		var bo: PackedInt32Array = PackedInt32Array()
 		var we: PackedFloat32Array = PackedFloat32Array()
@@ -229,5 +247,6 @@ func _mesh(n: String, d: Dictionary, bone: int, flip: bool) -> void:
 	if v.is_empty():
 		return
 	var m: ArrayMesh = ArrayMesh.new()
-	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr, [], {}, Mesh.ARRAY_FLAG_COMPRESS_ATTRIBUTES if v.size() > 300 and not d.has("w") else 0)
+	var flags: int = Mesh.ARRAY_CUSTOM_RG_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT if d.has("k") else 0
+	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr, [], {}, flags | (Mesh.ARRAY_FLAG_COMPRESS_ATTRIBUTES if v.size() > 300 and not d.has("w") else 0))
 	ResourceSaver.save(m, "res://models/%s.res" % n, ResourceSaver.FLAG_COMPRESS)
