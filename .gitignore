@@ -7,3 +7,4 @@ build/
 !test.keystore
 tools/raw/
 tests/raw/
+__pycache__/

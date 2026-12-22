@@ -67,7 +67,7 @@ jobs:
           yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses >/dev/null || true
           mkdir -p ~/.config/godot build
           printf '[gd_resource type="EditorSettings" format=3]\n\n[resource]\nexport/android/java_sdk_path = "%s"\nexport/android/android_sdk_path = "%s"\n' "$JAVA_HOME" "$ANDROID_HOME" > ~/.config/godot/editor_settings-4.6.tres
-          sed -i "s|^version/code=.*|version/code=${GITHUB_RUN_NUMBER}|; s|^version/name=.*|version/name=\"0.${GITHUB_RUN_NUMBER}\"|" export_presets.cfg
+          sed -i "s|^version/code=.*|version/code=${GITHUB_RUN_NUMBER}|; s|^version/name=.*|version/name=\"$(cat VERSION).${GITHUB_RUN_NUMBER}\"|" export_presets.cfg
           export GODOT_ANDROID_KEYSTORE_RELEASE_PATH="$PWD/test.keystore" GODOT_ANDROID_KEYSTORE_RELEASE_USER=androiddebugkey GODOT_ANDROID_KEYSTORE_RELEASE_PASSWORD=android
           for try in 1 2 3 4; do
             godot --headless --install-android-build-template --export-release Quest "build/$APK" 2>&1 | tail -60 || true
@@ -90,4 +90,4 @@ jobs:
           ls -la build
       - name: Publish
         env: { GH_TOKEN: "${{ github.token }}" }
-        run: gh release create "v0.${GITHUB_RUN_NUMBER}" "build/$APK" --title "Sticky Palms 0.${GITHUB_RUN_NUMBER}" --notes "Quest test build. Download StickyPalms.apk and install it on the headset."
+        run: gh release create "v$(cat VERSION).${GITHUB_RUN_NUMBER}" "build/$APK" --title "Sticky Palms $(cat VERSION).${GITHUB_RUN_NUMBER}" --notes "Quest test build. Download StickyPalms.apk and install it on the headset."
