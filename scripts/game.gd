@@ -1,0 +1,232 @@
+extends Node
+## Money, health, stars, movement settings and saving. Change numbers here.
+
+signal changed
+signal night_changed(on: bool)
+
+const SAVE := "user://stickypalms.json"
+var save_path: String = SAVE
+
+## Loot and other loose things: what it is called and what it is worth. Comes with the first robberies.
+const ITEMS: Dictionary = {}
+## Things you can hold, wear, drop and lose.
+const GOODS: Dictionary = {
+	"duffel": {"name": "Duffel bag", "kind": "bag", "slots": 40},
+}
+
+## How you move. The numbers are Molehaul's and stay that way; the screen in the hideout changes them for you.
+const TUNE_DEFAULT: Dictionary = {"jump": 1.15, "push": 1.0, "max_speed": 10.0, "gravity": 8.5, "air": 0.35,
+	"arm": 1.0, "friction": 4.0, "keep": 0.35, "snap": 0.55, "turn": 0.0}
+const TUNE_LIMITS: Dictionary = {
+	"jump": [0.8, 2.5, 0.1], "push": [0.6, 1.6, 0.1], "max_speed": [4.0, 18.0, 1.0], "gravity": [4.0, 14.0, 0.5], "air": [0.0, 1.0, 0.05],
+	"arm": [0.8, 1.5, 0.1], "friction": [0.5, 10.0, 0.5], "keep": [0.0, 0.8, 0.05], "snap": [0.2, 0.9, 0.05], "turn": [0.0, 1.0, 1.0],
+}
+const FEEL: Dictionary = {
+	"jump": {"jump": [0.9, 1.0, 1.15, 1.35, 1.6]}, "gravity": {"gravity": [6.0, 7.0, 8.5, 10.0, 12.0]},
+	"speed": {"max_speed": [7.0, 8.5, 10.0, 12.0, 15.0], "push": [0.90, 0.95, 1.0, 1.06, 1.12]},
+}
+
+var cash: int = 0
+var health: float = 100.0
+var night: bool = false
+var stars: int = 0:          ## how badly the cops want you, 0 to 6
+	set(v):
+		var more: bool = v > stars
+		stars = clampi(v, 0, 6)
+		done()
+		if more:
+			_dirty = 0.01   # written down at once, so pulling the plug doesn't help either
+var tune: Dictionary = TUNE_DEFAULT.duplicate()
+var facts: Dictionary = {}   ## everything else worth remembering: which places were robbed, what you wear, ...
+var here: Array = []         ## where you stopped playing: x, y, z of your head and which way you faced. Empty = a new game.
+var saving: bool = true
+var gear_saved: Array = []   ## what the city has to put back when the game starts
+var worn: Gear = null        ## the duffel bag on your back
+var player: Player = null
+var car: Node3D = null       ## your own car, if you have one
+var zones: Array[Dictionary] = []      ## for the wrist map: {"at": Vector3, "r": metres}, where cops search and where it is still hot
+var spotted: Array[Vector3] = []       ## cops you have really seen
+var _dirty: float = -1.0
+var _beat: float = 0.0
+
+
+func _ready() -> void:
+	fresh()
+	load_game()
+
+
+## A brand new game: no money, no stars, an empty bag.
+func fresh() -> void:
+	cash = 0
+	health = 100.0
+	night = false
+	stars = 0
+	facts = {}
+	here = []
+	gear_saved = [{"k": "duffel", "s": "back"}]
+
+
+# --- things ---------------------------------------------------------------
+
+func name_of(id: String) -> String:
+	return ITEMS[id]["name"]
+
+
+func value_of(id: String) -> int:
+	return int(ITEMS[id]["value"])
+
+
+func has_item(id: String) -> bool:
+	return ITEMS.has(id)
+
+
+## Caught or dead: everything you were carrying is gone. The bag itself stays yours, empty.
+func lose_loot() -> void:
+	for n: Node in get_tree().get_nodes_in_group("gear"):
+		var g: Gear = n
+		if g.kind == "bag" and g.state != Gear.LOOSE:
+			g.empty()
+	for n: Node in get_tree().get_nodes_in_group("hands"):
+		(n as Hand).lose()
+	done()
+
+
+# --- what you can't do while the cops want you (rule 3) ------------------------
+
+func wanted() -> bool:
+	return stars > 0
+
+
+## Turns day into night and back, and you wake up rested. Not with stars.
+func sleep() -> bool:
+	if wanted():
+		return false
+	health = 100.0
+	set_night(not night)
+	return true
+
+
+## Loot into money. Gives back what you got for it: nothing with stars.
+func sell(value: int) -> int:
+	if wanted() or value <= 0:
+		return 0
+	cash += value
+	done()
+	return value
+
+
+func set_night(on: bool) -> void:
+	night = on
+	night_changed.emit(on)
+	done()
+
+
+# --- movement settings ------------------------------------------------------
+
+func feel(what: String) -> int:
+	var key: String = (FEEL[what] as Dictionary).keys()[0]
+	var steps: Array = FEEL[what][key]
+	var best: int = 0
+	for i: int in 5:
+		if absf(float(steps[i]) - t(key)) < absf(float(steps[best]) - t(key)):
+			best = i
+	return best
+
+
+func set_feel(what: String, step: int) -> bool:
+	if wanted():
+		return false
+	for key: String in (FEEL[what] as Dictionary).keys():
+		tune[key] = float(FEEL[what][key][clampi(step, 0, 4)])
+	done()
+	return true
+
+
+func set_turning(smooth: bool) -> bool:
+	if wanted():
+		return false
+	tune["turn"] = 1.0 if smooth else 0.0
+	done()
+	return true
+
+
+func t(key: String) -> float:
+	return float(tune[key])
+
+
+# --- saving ---------------------------------------------------------------
+
+func done() -> void:
+	changed.emit()
+	dirty()
+
+
+func dirty() -> void:
+	if _dirty < 0.0:
+		_dirty = 0.8
+
+
+func _process(dt: float) -> void:
+	_beat += dt
+	if _beat > (3.0 if wanted() else 20.0):   # where you are is saved too, more often when they are after you
+		_beat = 0.0
+		dirty()
+	if _dirty > 0.0:
+		_dirty -= dt
+		if _dirty <= 0.0:
+			_dirty = -1.0
+			save_game()
+
+
+func _notification(what: int) -> void:
+	if what in [NOTIFICATION_APPLICATION_PAUSED, NOTIFICATION_WM_CLOSE_REQUEST, NOTIFICATION_APPLICATION_FOCUS_OUT] and is_inside_tree() and not get_tree().get_nodes_in_group("gear").is_empty():
+		_dirty = -1.0
+		save_game()
+
+
+func to_dict() -> Dictionary:
+	var g: Array = []
+	for n: Node in get_tree().get_nodes_in_group("gear"):
+		if not n.is_queued_for_deletion():
+			g.append((n as Gear).to_dict())
+	if player != null and is_instance_valid(player) and player.is_inside_tree():
+		var p: Vector3 = player.head_pos()
+		here = [snappedf(p.x, 0.01), snappedf(p.y, 0.01), snappedf(p.z, 0.01), snappedf(player.yaw, 0.01)]
+	return {"v": 2, "cash": cash, "health": health, "night": night, "stars": stars, "here": here, "gear": g, "tune": tune, "facts": facts}
+
+
+func save_game() -> void:
+	if not saving:
+		return
+	var f: FileAccess = FileAccess.open(save_path + ".new", FileAccess.WRITE)   # write next to it first, so a crash can't eat your save
+	if f:
+		f.store_string(JSON.stringify(to_dict()))
+		f.close()
+		DirAccess.rename_absolute(save_path + ".new", save_path)
+
+
+func load_game() -> void:
+	if not FileAccess.file_exists(save_path):
+		return
+	var d: Variant = JSON.parse_string(FileAccess.get_file_as_string(save_path))
+	if d is Dictionary:
+		from_dict(d)
+
+
+func from_dict(d: Dictionary) -> void:
+	cash = maxi(0, int(d.get("cash", 0)))
+	health = clampf(float(d.get("health", 100.0)), 1.0, 100.0)
+	night = bool(d.get("night", false))
+	stars = int(d.get("stars", 0))
+	facts = d.get("facts", {})
+	here = d.get("here", [])
+	if here.size() != 4:
+		here = []
+	var tn: Dictionary = d.get("tune", {})
+	for k: String in TUNE_DEFAULT.keys():
+		var lim: Array = TUNE_LIMITS[k]
+		tune[k] = clampf(float(tn.get(k, TUNE_DEFAULT[k])), float(lim[0]), float(lim[1]))
+	gear_saved = []
+	for g: Variant in d.get("gear", []):
+		if g is Dictionary and GOODS.has(str((g as Dictionary).get("k", ""))):
+			gear_saved.append(g)
