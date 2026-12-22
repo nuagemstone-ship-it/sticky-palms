@@ -453,6 +453,8 @@ func turn(angle: float) -> void:
 func _on_button(b: String, i: int) -> void:
 	if b == "ax_button":
 		hands[i].quick()
+	elif b == "by_button":
+		hands[i].release()
 
 
 # --- extras ---------------------------------------------------------------

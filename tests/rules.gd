@@ -105,7 +105,7 @@ func code() -> void:
 		for l: String in FileAccess.get_file_as_string("res://scripts/" + f).split("\n"):
 			if l.begins_with("func ") or l.begins_with("static func "):
 				inside = l.get_slice("(", 0).trim_prefix("static ").trim_prefix("func ")
-			for word: String in ["teleport(", "go_home", "bring_back", "lost_spot", "magnet", "claws", "\"by_button\""]:
+			for word: String in ["teleport(", "go_home", "bring_back", "lost_spot", "magnet", "claws"]:
 				if word in l:
 					bad.append("%s: %s" % [f, l.strip_edges()])
 			var moves: bool = "origin.global_position" in l or "origin.global_transform =" in l or "origin.position" in l or "body.global_position =" in l

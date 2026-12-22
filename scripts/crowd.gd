@@ -143,14 +143,15 @@ func _come_and_go(dt: float) -> void:
 			remove(p)
 		else:
 			n += 1
+	if not on:
+		_filled = true
+		return
 	var many: int = 7 if not _filled else 1
 	for i: int in many:
 		if n >= wanted_here():
 			_filled = true
 			break
 		n += _newcomer(5.0 if not _filled else 20.0, 40.0)
-	if not on:
-		_filled = true
 
 
 ## Somebody new, out of your sight (or all around you when the game starts).
@@ -434,6 +435,21 @@ func knock(p: Person, v: Vector3, harm: float, why: String) -> void:
 	if not p.fall(v, Vector3(randf_range(-2, 2), randf_range(-2, 2), randf_range(-2, 2))):
 		p.stumble(v)
 	witness(p.pos, 13.0, 0.62, why, p)
+
+
+## A bullet, or the wires of the taser, hit somebody.
+func shot(p: Person, harm: float, dir: Vector3, push: float, stun: bool) -> void:
+	p.saw = true
+	p.fear = 1.0
+	p.crime = "shot"
+	p.told = false
+	p.danger = eye
+	p.hurt(harm)
+	if p.fall(dir * push + Vector3.UP * (0.9 if not stun else 0.2), Vector3(randf_range(-3, 3), randf_range(-2, 2), randf_range(-3, 3)) if not stun else Vector3.ZERO):
+		if stun:
+			p.doll.limp = 3.2
+	else:
+		p.stumble(dir * push)
 
 
 ## Something happens at a place. Everybody close enough who can see or hear it reacts. loud: heard through walls.

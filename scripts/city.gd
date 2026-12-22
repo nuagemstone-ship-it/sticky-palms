@@ -58,6 +58,7 @@ func _ready() -> void:
 		rooms[n] = r
 		add_child(r)
 	_closed_doors()
+	add_child(Fx.new())
 	crowd = Crowd.new()
 	crowd.city = self
 	add_child(crowd)

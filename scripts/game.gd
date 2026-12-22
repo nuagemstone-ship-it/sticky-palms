@@ -12,6 +12,8 @@ const ITEMS: Dictionary = {}
 ## Things you can hold, wear, drop and lose.
 const GOODS: Dictionary = {
 	"duffel": {"name": "Duffel bag", "kind": "bag", "slots": 40},
+	"pistol": {"name": "Pistol", "kind": "gun"}, "smg": {"name": "SMG", "kind": "gun"}, "shotgun": {"name": "Pump shotgun", "kind": "gun", "long": true},
+	"rifle": {"name": "Rifle", "kind": "gun", "long": true}, "taser": {"name": "Taser", "kind": "gun"}, "bat": {"name": "Bat", "kind": "gun", "long": true},
 }
 
 ## How you move and how big you are. Everything here is in real metres and seconds, the way you feel them; the screen in the hideout changes them.

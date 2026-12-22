@@ -5,6 +5,8 @@ extends RigidBody3D
 signal gone
 
 var id: String = "can"
+var rounds: int = 0        ## a magazine: how many bullets are in it
+var fade: float = 0.0      ## seconds until it disappears by itself (empty magazines). 0 = never
 var count: int = 1         ## how many pieces this one stands for (only when you empty a very full bag)
 var in_hand: bool = false
 var _clinks: int = 0
@@ -65,6 +67,10 @@ func _physics_process(dt: float) -> void:
 	if not freeze and get_contact_count() > 0:   # on the ground: come to rest quickly
 		linear_velocity *= exp(-5.0 * dt)
 		angular_velocity *= exp(-9.0 * dt)
+	if fade > 0.0 and not in_hand:
+		fade -= dt
+		if fade <= 0.0:
+			collect()
 	if global_position.y < -30.0:
 		collect()
 

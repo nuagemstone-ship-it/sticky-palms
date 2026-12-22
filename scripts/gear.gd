@@ -34,7 +34,7 @@ static var _bags: Dictionary = {}
 
 
 static func make(what: String) -> Gear:
-	var g: Gear = Gear.new()
+	var g: Gear = (load("res://scripts/gun.gd") as GDScript).new() if Game.GOODS[what]["kind"] == "gun" else Gear.new()
 	g.id = what
 	g.info = Game.GOODS[what]
 	g.kind = g.info["kind"]

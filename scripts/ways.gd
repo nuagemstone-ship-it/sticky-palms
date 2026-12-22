@@ -78,7 +78,8 @@ func _process(_dt: float) -> void:
 		elif WorkerThreadPool.is_task_completed(int(j["job"])):
 			WorkerThreadPool.wait_for_task_completion(int(j["job"]))
 			_jobs.remove_at(i)
-			(j["back"] as Callable).call(j["way"])
+			if (j["back"] as Callable).is_valid():   # they may be gone by now
+				(j["back"] as Callable).call(j["way"])
 			continue
 		else:
 			busy += 1
