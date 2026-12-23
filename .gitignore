@@ -1,10 +1,9 @@
 .godot/
-android/
-addons/
+.mdl/
 build/
-*.apk
-*.keystore
-!test.keystore
-tools/raw/
+addons/
+android/
 tests/raw/
 __pycache__/
+*.import
+*.uid

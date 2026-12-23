@@ -1,22 +1,24 @@
 class_name Paw
 extends Node3D
-## One hand: works out what it touches and how that pushes your body.
+## One hand. The part that moves you is copied from the owner's cave game (molehaul), with its numbers:
 ##   FREE   in the air
-##   TOUCH  planted on rock: your body moves opposite to your hand
+##   TOUCH  planted on something: your body moves opposite to your hand
 ##   GRAB   holding on with grip
-##   GLIDE  just pushed off: brushes over rock without catching on it
+##   GLIDE  just pushed off: brushes over things without catching on them
+## The second half is about what the hand holds: a weapon, a dummy, a lever.
 
 enum { FREE, TOUCH, GRAB, GLIDE }
 
 const RADIUS: float = 0.075
-const STICK: float = 0.012        ## lift off this far and the paw lets go
+const STICK: float = 0.012        ## lift off this far and the hand lets go
 const GRAB_REACH: float = 0.09    ## extra reach when squeezing grip
 const GRAB_WINDOW: float = 0.22   ## squeeze this long before touching and it still catches
-const BREAK_DIST: float = 0.65    ## paw lets go if your hand gets this far away
+const BREAK_DIST: float = 0.65    ## the hand lets go if your real hand gets this far away
 const FLOOR_Y: float = 0.65       ## surfaces flatter than this count as ground
 
-var player: Node3D
-var ctrl: XRController3D
+var player: Player
+var ctrl: XRController3D          ## grip pose: where the hand is, and how a handle lies in the fist
+var point: XRController3D         ## aim pose: where a gun in this hand points
 var other: Paw
 var left: bool = false
 
@@ -27,62 +29,57 @@ var grip_edge: bool = false
 var trigger_edge: bool = false
 
 var state: int = FREE
-var pos: Vector3 = Vector3.ZERO      ## where the paw really is
+var pos: Vector3 = Vector3.ZERO      ## where the hand really is
 var normal: Vector3 = Vector3.UP
-var push: Vector3 = Vector3.ZERO     ## how far this paw wants to move the body
+var push: Vector3 = Vector3.ZERO     ## how far this hand wants to move the body
 var speed: float = 0.0               ## how fast you are moving this hand, m/s
 var hand_vel: Vector3 = Vector3.ZERO ## the hand's movement relative to your body
-var held: Loose = null               ## a stone or piece of ore in this hand
-var gear: Gear = null                ## a tool or backpack in this hand
+var world_vel: Vector3 = Vector3.ZERO
 
-var touching: bool:
-	get: return state == TOUCH
-var grabbed: bool:
-	get: return state == GRAB
+var item: Item = null                ## a weapon or tool this hand holds
+var hold: Hold = null                ## a dummy this hand holds
+var handle: Handle = null            ## a lever, a crank, a rope
+var fist: AnimatableBody3D           ## the solid hand: pushes dummies, carries what you grab
+var curl: Array[float] = [0.0, 0.0, 0.0]
+var fake: Dictionary = {}            ## tests and pictures can press buttons here
 
 var _last_local: Vector3 = Vector3.ZERO
 var _last_pos: Vector3 = Vector3.ZERO
-var world_vel: Vector3 = Vector3.ZERO
 var _sag: float = 0.0
 var _glide_t: float = 0.0
 var _since_grip: float = 9.0
-var _held_xf: Transform3D = Transform3D.IDENTITY
-var _tips: Array[Vector3] = [Vector3.ZERO, Vector3.ZERO]
-var _hit_cool: float = 0.0
-var _tink_cool: float = 0.0
 var _touch_cool: float = 0.0
 var _shape: SphereShape3D = SphereShape3D.new()
-var _hand: HandModel
-var watch: Label3D
-var _say: Label3D
-var fake: Dictionary = {}            ## tests and pictures can press buttons here
-var _say_t: float = 0.0
-var _sign: String = ""
-var _sign_t: float = 0.0
-var handle: Handle = null             ## a lever, wheel, mirror... that this hand moves
-var dig_t: float = 0.0                ## above 0 while this hand is over something buried: then it scoops and never pushes you away
-var _behind: bool = false
 var _spin: Vector3 = Vector3.ZERO
 var _last_basis: Basis = Basis.IDENTITY
+var _soft: float = 0.0               ## the solid hand stays out of the way this long after letting go
+var _punch: float = 0.0
+var _rumble: float = 0.0
+var _last_fist: Vector3 = Vector3.ZERO
 
 
-func setup(p: Node3D, c: XRController3D, is_left: bool) -> void:
+func setup(p: Player, c: XRController3D, a: XRController3D, is_left: bool) -> void:
 	player = p
 	ctrl = c
+	point = a
 	left = is_left
 	top_level = true
 	_shape.radius = RADIUS
-	_hand = HandModel.new()
-	_hand.build(is_left)
-	add_child(_hand)
-	watch = _hand.watch
-	_say = MeshLib.text("", 0.036, Color(1, 0.85, 0.4))
-	_say.billboard = BaseMaterial3D.BILLBOARD_ENABLED
-	_say.no_depth_test = true
-	_say.visible = false
-	add_child(_say)
+	fist = AnimatableBody3D.new()
+	fist.sync_to_physics = false
+	fist.top_level = true
+	fist.collision_layer = 16
+	fist.collision_mask = 0
+	var cs: CollisionShape3D = CollisionShape3D.new()
+	var s: SphereShape3D = SphereShape3D.new()
+	s.radius = 0.058
+	cs.shape = s
+	fist.add_child(cs)
+	add_child(fist)
 	reset()
 
+
+# --- moving you: copied from molehaul ---------------------------------------------------
 
 func target() -> Vector3:
 	var chest: Vector3 = player.head_pos() + Vector3.DOWN * 0.22
@@ -105,19 +102,7 @@ func _space() -> PhysicsDirectSpaceState3D:
 
 
 ## Moves a ball from a to b and stops at rock. Returns [end position, hit?, normal].
-## The engine's ball test now and then misses. A thin line down the middle never does, so it has the last word.
 func _sweep(a: Vector3, b: Vector3) -> Array:
-	var r: Array = _roll(a, b)
-	var way: Vector3 = (r[0] as Vector3) - a
-	if way.length_squared() < 1e-9:
-		return r
-	var h: Dictionary = _space().intersect_ray(PhysicsRayQueryParameters3D.create(a, (r[0] as Vector3) + way.normalized() * RADIUS * 0.85, 1))
-	if h.is_empty() or (h["normal"] as Vector3).dot(way) >= 0.0:
-		return r
-	return [(h["position"] as Vector3) + (h["normal"] as Vector3) * (RADIUS + 0.002), true, h["normal"]]
-
-
-func _roll(a: Vector3, b: Vector3) -> Array:
 	var q: PhysicsShapeQueryParameters3D = PhysicsShapeQueryParameters3D.new()
 	q.shape = _shape
 	q.collision_mask = 1
@@ -157,7 +142,7 @@ func _rock(p: Vector3, extra: float) -> Dictionary:
 
 ## You can grip walls, roofs and ledges, but not the ground you stand on.
 func _can_grab() -> bool:
-	if held != null or (gear != null and not gear.locked):
+	if busy():
 		return false
 	var r: Dictionary = _rock(pos, GRAB_REACH)
 	if r.is_empty():
@@ -166,21 +151,7 @@ func _can_grab() -> bool:
 	return n.y < FLOOR_Y or pos.y > player.head_pos().y - 0.40
 
 
-## While something carries you, your hands never touch rock.
-func solve_free(dt: float) -> void:
-	var to: Vector3 = target()
-	hand_vel = hand_vel.lerp((to - player.head_pos() - _last_local) / dt, 0.5)
-	_last_local = to - player.head_pos()
-	speed = hand_vel.length()
-	push = Vector3.ZERO
-	state = FREE
-	pos = to
-
-
 func solve(dt: float) -> void:
-	if handle != null:
-		solve_free(dt)
-		return
 	var to: Vector3 = target()
 	var local: Vector3 = to - player.head_pos()
 	hand_vel = hand_vel.lerp((local - _last_local) / dt, 0.5)
@@ -189,15 +160,14 @@ func solve(dt: float) -> void:
 	push = Vector3.ZERO
 	_touch_cool -= dt
 	_glide_t += dt
+	if handle != null:      # a hand on a lever does not push you about
+		state = FREE
+		pos = to
+		return
 	_since_grip = 0.0 if grip_edge else _since_grip + dt
 	if grip_edge and _thing_near():
 		_since_grip = 9.0   # reaching for a tool or stone on a ledge takes the thing, not the ledge
 
-	dig_t -= dt
-	if dig_t > 0.0 and state != GRAB:
-		state = FREE
-		pos = _sweep(pos, to)[0]
-		return
 	if state == GRAB:
 		if grip and pos.distance_to(to) < BREAK_DIST * 1.6 and not _rock(pos, GRAB_REACH + 0.08).is_empty():
 			push = pos - to
@@ -207,7 +177,7 @@ func solve(dt: float) -> void:
 		state = GRAB
 		_since_grip = 9.0
 		push = pos - to
-		Sfx.play("grab", pos, -3.0)
+		Sfx.play("grab", pos, -5.0)
 		buzz(0.5, 0.05)
 		return
 
@@ -233,8 +203,8 @@ func solve(dt: float) -> void:
 			state = FREE
 		return
 	normal = r[2]
-	if gear != null and normal.y < FLOOR_Y:
-		return   # the hand with a tool or backpack never catches on walls, so you can swing freely
+	if busy() and normal.y < FLOOR_Y:
+		return   # the hand with a tool never catches on walls, so you can swing freely
 	if state == GLIDE:
 		# still brushing along after a push: only catch again if you clearly push again
 		if _glide_t < 0.10 or hand_vel.dot(-normal) < 0.9:
@@ -248,7 +218,7 @@ func solve(dt: float) -> void:
 	if _touch_cool <= 0.0:
 		_touch_cool = 0.12
 		var hard: float = clampf(speed / 4.0, 0.1, 1.0)
-		Sfx.play(player.ground_sound(pos), pos, linear_to_db(hard) - 2.0, 0.10)
+		Sfx.play("step", pos, linear_to_db(hard) - 4.0, 0.10)
 		buzz(0.15 + 0.5 * hard, 0.03)
 
 
@@ -259,290 +229,227 @@ func let_go_of_rock() -> void:
 		_glide_t = 0.0
 
 
-func buzz(amp: float, secs: float) -> void:
-	ctrl.trigger_haptic_pulse("haptic", 0.0, amp, secs, 0.0)
-
-
 ## Where the hand is drawn: free hands follow the controller exactly, planted ones stay on the rock.
 func shown() -> Vector3:
-	if handle != null:      # the hand stays on what it holds
-		return handle.point() + ctrl.global_basis.orthonormalized() * Vector3(-0.012 if left else 0.012, 0.03, 0.012)
 	var to: Vector3 = target()
 	return to if state == FREE and pos.distance_to(to) < 0.25 else pos
 
 
-func hand_xf() -> Transform3D:
-	return Transform3D(ctrl.global_basis.orthonormalized(), shown())
+# --- end of the copied part ---------------------------------------------------------------
+
+func buzz(amp: float, secs: float) -> void:
+	if is_instance_valid(ctrl):
+		ctrl.trigger_haptic_pulse("haptic", 0.0, clampf(amp, 0.0, 1.0), secs, 0.0)
+
+
+func busy() -> bool:
+	return item != null or hold != null
+
+
+## How a gun lies in this hand: -z is where it points.
+func aim() -> Basis:
+	var b: Basis = point.global_basis.orthonormalized()
+	if not player.scripted and not point.get_has_tracking_data():
+		b = knuckles() * Basis(Vector3.RIGHT, 0.35)
+	return b
+
+
+## The hand itself, made from the grip pose: -z forward over the knuckles, y towards the thumb.
+func knuckles() -> Basis:
+	var g: Basis = ctrl.global_basis.orthonormalized()
+	return Basis(g.x, -g.z, g.y)
 
 
 func palm() -> Vector3:
-	return hand_xf() * Vector3(0.012 if left else -0.012, -0.03, -0.012)
+	return shown() + aim() * Vector3(0.028 if left else -0.028, -0.005, -0.030)
 
 
-func say(s: String, secs: float = 1.1) -> void:
-	_say.text = s
-	_say_t = secs
+## Where the hand is drawn this moment: [place, orientation] (see knuckles for the axes).
+func pose() -> Transform3D:
+	if item != null:
+		return item.hand_pose(self)
+	if handle != null:
+		return Transform3D(aim(), handle.point_for(self))
+	return Transform3D(aim(), shown())
 
 
-# --- things you hold ------------------------------------------------------
+# --- things you hold ------------------------------------------------------------------------
 
 func handle_items(dt: float) -> void:
 	world_vel = world_vel.lerp((pos - _last_pos) / dt, 0.4)
 	_last_pos = pos
-	var turned: Basis = ctrl.global_basis.orthonormalized() * _last_basis.inverse()
-	_spin = _spin.lerp(turned.get_rotation_quaternion().get_axis() * turned.get_rotation_quaternion().get_angle() / dt if turned.get_rotation_quaternion().get_angle() > 0.001 else Vector3.ZERO, 0.4)
+	var turned: Quaternion = (ctrl.global_basis.orthonormalized() * _last_basis.inverse()).get_rotation_quaternion()
+	_spin = _spin.lerp(turned.get_axis() * turned.get_angle() / dt if turned.get_angle() > 0.001 else Vector3.ZERO, 0.4)
 	_last_basis = ctrl.global_basis.orthonormalized()
-	if held != null and not is_instance_valid(held):
-		held = null
-	var behind: bool = player.is_behind(pos)
-	if behind and not _behind and state == FREE and speed < 4.0 and ((gear != null and gear.kind == "bag") or (gear == null and held == null and Game.worn != null)):
-		buzz(0.25, 0.03)   # a little tick: your backpack is right here
-	_behind = behind
-	if gear != null and not gear.locked and not grip:
-		_let_go_of_gear()
-	if grip_edge and held == null and gear == null and handle == null and state != GRAB:
+	_soft -= dt
+	_punch -= dt
+	if item != null and not is_instance_valid(item):
+		item = null
+	if hold != null and not hold.alive():
+		hold = null
+		_soft = 0.3
+	if handle != null and (not grip or not is_instance_valid(handle)):
+		if is_instance_valid(handle):
+			handle.drop(self)
+		handle = null
+	if grip_edge and not busy() and handle == null and state != GRAB:
 		_pick_up()
-	if trigger_edge:
-		if gear != null and gear.kind in ["boom", "hook", "drill", "detector", "scooter", "spear", "net"]:
-			gear.use_start()
-		elif gear == null or gear.kind != "bag":
-			_pocket()
-	elif gear != null and not trigger and gear.kind == "hook":
-		gear.use_end()
-	if held != null and not grip:
-		_let_go_of_stone()
-	if handle != null and not grip:
-		handle.drop()
+	if item != null:
+		if trigger_edge:
+			item.use(self, true)
+		elif not trigger:
+			item.use(self, false)
+		if item != null and not grip:
+			item.leave(self)
+	elif trigger_edge and hold == null and handle == null:
+		Item.set_off(self)
+	if hold != null:
+		_feel_hold(dt)
+		if not grip:
+			_let_go_of_dummy()
+
+
+## The nearest thing the hand could take: [distance, what kind, the thing, extra].
+func _nearest() -> Array:
+	var p: Vector3 = palm()
+	var best: Array = [0.17, "", null, null]
+	var h: Handle = Handle.near(p, 0.17)
+	if h != null:
+		best = [h.point_for(self).distance_to(p) * 0.8, "handle", h, null]
+	for i: Item in Item.all:
+		var d: Array = i.reach(self, p)
+		if float(d[0]) < float(best[0]):
+			best = [d[0], "item", i, d[1]]
+	# a dummy: whatever part the palm touches
+	var q: PhysicsShapeQueryParameters3D = PhysicsShapeQueryParameters3D.new()
+	var s: SphereShape3D = SphereShape3D.new()
+	s.radius = 0.105
+	q.shape = s
+	q.collision_mask = Dummy.LAYER
+	q.transform.origin = p
+	var info: Dictionary = _space().get_rest_info(q)
+	if not info.is_empty():
+		var far: float = (info["point"] as Vector3).distance_to(p) * 0.9 + 0.02
+		if far < float(best[0]):
+			var o: Object = instance_from_id(info["collider_id"])
+			if o != null and o.has_meta(&"dummy"):
+				best = [far, "dummy", o.get_meta(&"dummy"), [o.get_meta(&"part"), info["point"]]]
+	return best
 
 
 func _thing_near() -> bool:
-	if held != null or gear != null:
-		return false
-	if Handle.near(get_tree(), palm()) != null:
-		return true
-	if _bag_behind() or Chest.lid_near(get_tree(), palm()) != null:
-		return true
-	var g: Gear = Gear.nearest(get_tree(), palm(), 0.16)
-	return g != null or Loose.nearest(get_tree(), palm(), 0.20) != null
+	return not busy() and (_nearest()[1] != "" or player.pouch(self))
 
 
-## Is this hand reaching for the backpack? Not while you hang on a wall, and not if there is rock to hold on to right there.
-func _bag_behind() -> bool:
-	return Game.worn != null and player.is_behind(pos) and other.state != GRAB and (player.is_behind(pos, 0.15) or _rock(pos, GRAB_REACH).is_empty())
-
-
-## Grip picks up whatever is closest: your backpack over your shoulder, a tool, or a stone.
 func _pick_up() -> void:
-	if speed > 3.5:
+	var b: Array = _nearest()
+	match b[1]:
+		"handle":
+			handle = b[2]
+			handle.take(self)
+			buzz(0.4, 0.04)
+			Sfx.play("grab", pos, -6.0)
+		"item":
+			(b[2] as Item).take(self, b[3])
+		"dummy":
+			_grab_dummy(b[2], b[3][0], b[3][1])
+		_:
+			if player.pouch(self):
+				player.give_ammo(self)
+
+
+func _grab_dummy(d: Dummy, part: int, at: Vector3) -> void:
+	_place_fist(1.0)
+	hold = Hold.make(d, part, at.lerp(fist.global_position, 0.6), fist, self)
+	# hold it where it was touched: the hand and the spot meet
+	hold.at = Vector3.ZERO
+	hold.repin()
+	_rumble = 0.0
+	buzz(0.6, 0.05)
+	Sfx.play("grab_body", pos, -3.0)
+
+
+## The harder you pull, the more it shakes.
+func _feel_hold(dt: float) -> void:
+	var t: float = hold.dummy.tension()
+	_rumble -= dt
+	if t > 0.12 and _rumble <= 0.0:
+		_rumble = lerpf(0.07, 0.022, t)
+		buzz(t * t * 0.9 + 0.1, 0.03)
+	var r: RigidBody3D = hold.dummy.parts[hold.part]
+	if r != null:
+		r.angular_velocity = r.angular_velocity.lerp(_spin.limit_length(14.0), 0.10)
+
+
+func _let_go_of_dummy() -> void:
+	var d: Dummy = hold.dummy
+	var b: int = hold.part
+	hold.let_go()
+	hold = null
+	_soft = 0.35
+	if d != null and is_instance_valid(d) and d.parts[b] != null:
+		var v: Vector3 = world_vel * 1.15
+		if v.length() > 1.2:
+			d.fling(b, v.limit_length(15.0))
+			if v.length() > 4.0:
+				Sfx.play("whoosh", pos, -6.0)
+
+
+## Drop whatever this hand has, without throwing it.
+func empty() -> void:
+	if item != null:
+		item.leave(self)
+	if hold != null:
+		hold.let_go()
+		hold = null
+	if handle != null:
+		handle.drop(self)
+		handle = null
+
+
+func _place_fist(_k: float) -> void:
+	fist.global_position = shown()
+
+
+## The solid hand, once per physics tick. Closed and fast it is a punch.
+func _physics_process(dt: float) -> void:
+	if player == null or player.flat:
 		return
-	var h: Handle = Handle.near(get_tree(), palm())
-	if h != null:
-		h.take(self)
-		return
-	if _bag_behind():
-		Game.worn.hold(self, false)
-		return
-	var lid: Chest = Chest.lid_near(get_tree(), palm())
-	if lid != null:
-		lid.lift(self)
-		return
-	var it: Loose = Loose.nearest(get_tree(), palm(), 0.20)
-	var g: Gear = Gear.nearest(get_tree(), palm(), 0.16)
-	if g != null and g.state == Gear.HAND and g.paw == self:
-		g = null
-	if it != null and not it.in_hand and (g == null or it.global_position.distance_to(palm()) < g.dist(palm()) + 0.06):
-		held = it
-		it.take()
-		# keep the exact angle you picked it up at; only its position snaps into your palm
-		_held_xf = hand_xf().affine_inverse() * it.global_transform
-		Sfx.play("grab_stone", pos, -5.0)
-		buzz(0.4, 0.04)
-	elif g != null:
-		g.hold(self, false)
+	var to: Vector3 = shown()
+	var v: Vector3 = (to - _last_fist) / dt
+	if to.distance_to(_last_fist) > 1.0:
+		v = Vector3.ZERO
+	fist.collision_layer = 16 if not busy() and handle == null and _soft <= 0.0 else 0
+	if not busy() and handle == null and _punch <= 0.0 and v.length() > 2.6 and _soft <= 0.0:
+		var q: PhysicsRayQueryParameters3D = PhysicsRayQueryParameters3D.create(_last_fist - v.normalized() * 0.03, to + v.normalized() * 0.07, Dummy.LAYER)
+		var h: Dictionary = _space().intersect_ray(q)
+		if not h.is_empty():
+			var o: Object = h["collider"]
+			if o.has_meta(&"dummy"):
+				_punch = 0.28
+				var hard: float = minf(v.length(), 11.0)
+				var closed: bool = curl[0] > 0.5 or grip
+				(o.get_meta(&"dummy") as Dummy).smack(o.get_meta(&"part"), h["position"], v.normalized() * hard * (2.6 if closed else 1.5), "PUNCH" if closed else "SLAP", clampf((hard - 3.0) * 0.045, 0.0, 0.4) if closed else 0.02)
+				buzz(minf(1.0, hard * 0.14), 0.06)
+	_last_fist = to
+	fist.global_transform = Transform3D(aim(), to)
 
 
-func _let_go_of_gear() -> void:
-	var g: Gear = gear
-	if g.kind == "bag" and _behind and Game.worn == null:
-		g.to_back()
-		buzz(0.6, 0.08)
-		return
-	if g.kind != "bag" and world_vel.length() < 2.0:   # letting go of a tool at your hip hangs it there
-		for i: int in 2:
-			if player.belt(i) == null and player.belt_pos(i).distance_to(pos) < 0.17:
-				g.to_belt(i)
-				buzz(0.4, 0.05)
-				return
-	g.drop(world_vel.limit_length(14.0) * 1.05, _spin.limit_length(18.0))
-	if world_vel.length() > 3.0:
-		Sfx.play("whoosh", pos, -8.0)
+# --- looks ------------------------------------------------------------------------------------
 
-
-func _let_go_of_stone() -> void:
-	var into: Gear = Gear.bag_near(get_tree(), held.global_position, 0.26, self)
-	if into == null and _behind and Game.worn != null:   # dropped over your shoulder
-		into = Game.worn
-	if into != null and not (held is Scroll and not (held as Scroll).picture) and world_vel.length() < 3.5 and into.put_in(held.id, held.count) == 0:
-		held.collect()
-		Sfx.play("pocket", pos, -2.0)
-		buzz(0.5, 0.05)
-	else:
-		held.let_go(world_vel.limit_length(14.0))
-	held = null
-
-
-## Trigger: straight into your backpack.
-func _pocket() -> void:
-	var it: Loose = held if held != null else Loose.nearest(get_tree(), palm(), 0.38)
-	if it == null or (it != held and it.in_hand):
-		return
-	stow(it)
-
-
-## Puts a loose thing into your backpack, wherever that is.
-func stow(it: Loose) -> void:
-	if it is Scroll and not (it as Scroll).picture:      # a scroll is read, not packed
-		if it != held:
-			(it as Scroll).read_quickly()
-		return
-	_sign_t = -0.6
-	var into: Gear = Game.worn
-	if into == null and other != null and other.gear != null and other.gear.kind == "bag":
-		into = other.gear
-	if into == null:
-		into = Gear.bag_near(get_tree(), pos, 0.9)
-	if into == null:
-		say("No backpack!")
-		Sfx.play("no", pos, -4.0)
-		buzz(0.8, 0.12)
-	elif into.put_in(it.id, it.count) == 0:
-		if held == it:
-			held = null
-		Game.pick_up(it)
-		it.collect()
-		Sfx.play("pocket", pos, -2.0)
-		buzz(0.5, 0.05)
-		if into.room() == 0:
-			say("Full!")
-	else:
-		into.full_bounce()
-		say("Full!")
-		Sfx.play("no", pos, -4.0)
-		buzz(0.8, 0.12)
-
-
-## Everything in the hand follows it. Runs after your body has moved, so nothing lags behind.
-func carry(dt: float) -> void:
-	if held != null and is_instance_valid(held):
-		var goal: Vector3 = Vector3(0.05 if left else -0.05, -0.035, -0.012)
-		_held_xf.origin = _held_xf.origin.lerp(goal, 1.0 - exp(-25.0 * dt))
-		held.global_transform = hand_xf() * _held_xf
-
-
-## A or X: puts the tool in this hand on your belt, or takes one out. A tool taken out this way stays in your hand by itself.
-func quick() -> void:
-	if gear != null:
-		if gear.kind == "bag":
-			if Game.worn == null:
-				gear.to_back()
-				buzz(0.6, 0.08)
-			else:
-				Sfx.play("no", pos, -6.0)
-			return
-		var s: int = 0 if left else 1
-		for i: int in [s, 1 - s]:
-			if player.belt(i) == null:
-				gear.to_belt(i)
-				buzz(0.4, 0.05)
-				return
-		say("Belt is full!")
-		Sfx.play("no", pos, -6.0)
-		return
-	if held != null:
-		return
-	var from: Gear = player.belt(0 if left else 1)
-	if from == null:
-		from = player.belt(1 if left else 0)
-	if from == null and other.gear != null and other.gear.kind != "bag":
-		from = other.gear   # hand it over
-	if from == null:
-		Sfx.play("no", pos, -8.0)
-		return
-	from.hold(self, true)
-
-
-## Pickaxe hits count when the tip is moving fast enough and is close to an ore.
-func swing(dt: float) -> void:
-	_hit_cool -= dt
-	_tink_cool -= dt
-	if gear == null or gear.kind != "pick":
-		return
-	for i: int in 2:
-		var tip: Vector3 = gear.global_transform * Vector3(0, 0.27 if i == 0 else -0.27, -0.44)
-		var v: Vector3 = (tip - _tips[i]) / dt - (player.velocity as Vector3)
-		_tips[i] = tip
-		if v.length() < 1.8 or v.length() > 60.0 or _hit_cool > 0.0:
-			continue
-		var ore: Ore = Ore.touching(get_tree(), tip)
-		if ore != null:
-			_hit_cool = 0.20
-			ore.hit(float(gear.info["damage"]) * clampf(v.length() / 4.5, 0.85, 1.05), int(gear.info["tier"]), tip)
-			buzz(1.0, 0.09)
-		elif _tink_cool <= 0.0:
-			var q: PhysicsRayQueryParameters3D = PhysicsRayQueryParameters3D.create(pos, tip, 1)
-			var h: Dictionary = _space().intersect_ray(q)
-			if not h.is_empty():
-				_tink_cool = 0.28
-				Sfx.play("tink", tip, -5.0)
-				MeshLib.burst(get_tree().current_scene, h["position"], h["normal"], 4, Color(0.62, 0.56, 0.52), 0.018, 2.2, 8.0, 0.4)
-				buzz(0.45, 0.04)
-
-
-# --- looks ------------------------------------------------------------------
-
-func _process(dt: float) -> void:
-	if player == null:
-		return
-	global_position = shown()
-	global_basis = ctrl.global_basis.orthonormalized()
-	_fingers(dt)
-
-
-func _fingers(dt: float) -> void:
+func fingers(dt: float) -> void:
 	var g: float = fake.get("grip", ctrl.get_float("grip"))
 	var t: float = fake.get("trigger", ctrl.get_float("trigger"))
 	var t_near: bool = ctrl.is_button_pressed("trigger_touch") or t > 0.05
 	var th_near: bool = fake.has("thumb") or ctrl.is_button_pressed("ax_touch") or ctrl.is_button_pressed("by_touch") or ctrl.is_button_pressed("primary_touch")
-	var want: Array[float] = [0.55 if th_near else 0.0, maxf(0.22 if t_near else 0.0, t), g]
-	var thumb_up: bool = not th_near and g > 0.7 and t > 0.6
-	var ok_sign: bool = t > 0.7 and g < 0.2
-	if ok_sign:
-		want = [0.80, 0.62, 0.0]   # pointer meets thumb, the other stays up
-	if handle != null:
-		want = [0.7, 0.80, 0.80]
-	elif gear != null or held != null:
-		var k: float = 0.86 if gear != null and gear.kind != "boom" else 0.52
-		want = [0.6, maxf(0.30 + 0.6 * t if gear != null and gear.kind in ["hook", "drill", "scooter", "spear"] else k, t * 0.95), k]
+	var want: Array[float] = [maxf(0.18 if t_near else 0.0, t), g, 0.55 if th_near else 0.05]
+	if item != null:
+		want = item.fingers(self, t)
+	elif hold != null or handle != null:
+		want = [0.72, 0.76, 0.6]
 	elif state == GRAB:
-		want = [0.25, 0.5, 0.5]
+		want = [0.55, 0.55, 0.3]
 	elif state == TOUCH:
-		want = [0.0, 0.04, 0.04]
-	_hand.pose(want, dt)
-
-	# hold a sign for a moment and the hand says it
-	var now: String = ""
-	if state == FREE and held == null and gear == null:
-		if thumb_up and (global_basis * HandModel.SIDE).y > 0.55:
-			now = "Done!"
-		elif ok_sign:
-			now = "OK!"
-	_sign_t = _sign_t + dt if now != "" and now == _sign else minf(_sign_t, 0.0)
-	_sign = now
-	if _sign_t > 0.35 and _sign_t < 50.0:
-		_sign_t = 99.0
-		say(now)
-		Sfx.play("done" if now == "Done!" else "ok", pos, -6.0)
-		buzz(0.3, 0.05)
-	_say_t -= dt
-	_say.visible = _say_t > 0.0
-	_say.global_position = global_position + Vector3.UP * (0.15 + 0.05 * (1.1 - maxf(_say_t, 0.0)))
+		want = [0.02, 0.02, 0.0]
+	for i: int in 3:
+		curl[i] = lerpf(curl[i], want[i], 1.0 - exp(-24.0 * dt))

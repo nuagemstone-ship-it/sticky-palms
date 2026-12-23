@@ -2,11 +2,11 @@ config_version=5
 
 [application]
 
-config/name="Reefhaul"
-config/description="Dive, mine glowing caves and dig up treasure. For Quest 3"
+config/name="Ragyard"
+config/description="Black and white ragdolls, guns, blades and a very high building. For Quest 3"
 run/main_scene="res://main.tscn"
-config/features=PackedStringArray("4.4", "GL Compatibility")
-boot_splash/bg_color=Color(0.11, 0.08, 0.12, 1)
+config/features=PackedStringArray("4.6", "GL Compatibility")
+boot_splash/bg_color=Color(0.10, 0.10, 0.13, 1)
 boot_splash/show_image=false
 config/icon="res://icon.svg"
 
@@ -22,47 +22,49 @@ window/size/viewport_height=720
 
 [physics]
 
+3d/physics_engine="Jolt Physics"
+common/physics_ticks_per_second=72
+common/max_physics_steps_per_frame=3
+3d/default_gravity=9.8
 3d/sleep_threshold_linear=0.04
-
-common/physics_ticks_per_second=90
-common/physics_jitter_fix=0.0
-3d/physics_engine="GodotPhysics3D"
+jolt_physics_3d/simulation/velocity_steps=8
+jolt_physics_3d/simulation/position_steps=3
 
 [rendering]
 
 renderer/rendering_method="gl_compatibility"
 renderer/rendering_method.mobile="gl_compatibility"
 textures/vram_compression/import_etc2_astc=true
-anti_aliasing/quality/msaa_3d=2
-
-[shader_globals]
-
-haze_mid={
-"type": "vec3",
-"value": Vector3(0.05, 0.36, 0.48)
-}
-haze_up={
-"type": "vec3",
-"value": Vector3(0.2, 0.7, 0.8)
-}
-haze_down={
-"type": "vec3",
-"value": Vector3(0.02, 0.14, 0.26)
-}
-haze_k={
-"type": "float",
-"value": 0.034
-}
-haze_under={
-"type": "float",
-"value": 1.0
-}
+anti_aliasing/quality/msaa_3d=1
 
 [xr]
 
 openxr/enabled=true
 openxr/reference_space=2
-openxr/foveation_level=3
+openxr/foveation_level=2
 openxr/foveation_dynamic=true
 openxr/startup_alert=false
 shaders/enabled=true
+
+[shader_globals]
+
+flash_at={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
+haze_low={
+"type": "vec3",
+"value": Vector3(0.86, 0.58, 0.46)
+}
+haze_high={
+"type": "vec3",
+"value": Vector3(0.16, 0.30, 0.56)
+}
+haze_k={
+"type": "float",
+"value": 0.010
+}
+xray={
+"type": "float",
+"value": 0.0
+}

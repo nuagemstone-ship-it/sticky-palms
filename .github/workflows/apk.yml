@@ -1,4 +1,4 @@
-name: Build Quest APK
+name: Ragyard APK
 on:
   push:
     branches: [main]
@@ -6,16 +6,15 @@ on:
 permissions:
   contents: write
 concurrency:
-  group: apk
+  group: ragyard
   cancel-in-progress: true
 env:
   GODOT: 4.6.3-stable
   VENDORS: 5.2.1-stable
-  APK: Reefhaul.apk
 jobs:
-  build:
+  apk:
     runs-on: ubuntu-latest
-    timeout-minutes: 50
+    timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-java@v4
@@ -25,71 +24,72 @@ jobs:
           path: |
             ~/.gradle/caches
             ~/.gradle/wrapper
-          key: gradle-4.6.3-${{ github.run_id }}
-          restore-keys: gradle-4.6.3-
-      - name: Get Godot, templates and the VR plugin
-        env: { GH_TOKEN: "${{ github.token }}" }
+          key: gradle-${{ env.GODOT }}-${{ github.run_id }}
+          restore-keys: gradle-${{ env.GODOT }}-
+      - name: Godot, export templates, headset plugin
         run: |
           set -euo pipefail
-          mkdir -p ~/dl && cd ~/dl
-          gh release download "$GODOT" -R godotengine/godot -p "Godot_v${GODOT}_linux.x86_64.zip" -p "Godot_v${GODOT}_export_templates.tpz"
-          gh release download "$VENDORS" -R GodotVR/godot_openxr_vendors -p "*addon.zip"
-          unzip -q "Godot_v${GODOT}_linux.x86_64.zip" && sudo install "Godot_v${GODOT}_linux.x86_64" /usr/local/bin/godot
+          mkdir -p ~/get && cd ~/get
+          B=https://github.com/godotengine/godot/releases/download/$GODOT
+          curl -fsSL --retry 5 -o godot.zip "$B/Godot_v${GODOT}_linux.x86_64.zip"
+          curl -fsSL --retry 5 -o templates.tpz "$B/Godot_v${GODOT}_export_templates.tpz"
+          curl -fsSL --retry 5 -o vendors.zip "https://github.com/GodotVR/godot_openxr_vendors/releases/download/$VENDORS/godotopenxrvendorsaddon.zip"
+          unzip -q godot.zip && sudo install "Godot_v${GODOT}_linux.x86_64" /usr/local/bin/godot
           T=~/.local/share/godot/export_templates/${GODOT/-/.}
-          mkdir -p "$T" && unzip -q -j "Godot_v${GODOT}_export_templates.tpz" 'templates/android*' templates/version.txt -d "$T"
-          mkdir v && unzip -q ./*addon.zip -d v
-          mkdir -p "$GITHUB_WORKSPACE/addons" && cp -r "$(find v -type d -name godotopenxrvendors | head -1)" "$GITHUB_WORKSPACE/addons/"
-          ls "$T" "$GITHUB_WORKSPACE/addons/godotopenxrvendors"
-      - name: Import and test the game
+          mkdir -p "$T" && unzip -q -j templates.tpz 'templates/android*' templates/version.txt -d "$T"
+          unzip -q vendors.zip -d vendors
+          mkdir -p "$GITHUB_WORKSPACE/addons"
+          cp -r "$(find vendors -type d -name godotopenxrvendors | head -1)" "$GITHUB_WORKSPACE/addons/"
+      - name: Import, then play the game with simulated hands
         run: |
-          godot --headless --import || true
-          godot --headless --import
-          for t in play loaded; do
-            echo "== $t"
-            timeout 900 godot --headless --fixed-fps 90 --path . res://tests/$t.tscn > /tmp/$t.log 2>&1 || true
-            grep -E "PASS|FAIL|RESULT|SCRIPT ERROR|Parse Error" /tmp/$t.log | sort -u | head -80
-            grep -q "ALL PASSED" /tmp/$t.log
-            ! grep -E "SCRIPT ERROR|Parse Error" /tmp/$t.log
+          set -uo pipefail
+          godot --headless --path . --import >/dev/null 2>&1 || true
+          godot --headless --path . --import 2>&1 | grep -E "SCRIPT ERROR|Parse Error" && exit 1
+          for hz in 72 90 120; do
+            HZ=$hz timeout 900 godot --headless --fixed-fps $hz --path . res://tests/play.tscn > /tmp/play$hz.log 2>&1 || true
+            grep -E "FAIL|RESULT|SCRIPT ERROR|Parse Error" /tmp/play$hz.log | sort -u | head -40
+            grep -q "ALL PASSED" /tmp/play$hz.log || exit 1
+            if grep -E "SCRIPT ERROR|Parse Error" /tmp/play$hz.log; then exit 1; fi
           done
-      - name: Draw places with the headset's renderer
+      - name: Draw pictures with the headset's renderer
         run: |
           sudo apt-get install -y -qq xvfb libgl1-mesa-dri >/dev/null 2>&1 || true
-          mkdir -p tests/raw
-          SHOT=camp,board,shelf,shop,wrist,reef,reef2,meadow,kelp,wreck,ruins,gate,falls,glow,crystal,ember,heart,dig,clam,captain,heart_violet,spear2,map,stone,wall,fishy,f_moon,d_star,d_light,d_abyss,q_dock,q_beam,q_whale,q_song,q_king,q_tank LIBGL_ALWAYS_SOFTWARE=1 timeout 600 xvfb-run -a -s '-screen 0 1280x720x24' godot --rendering-method gl_compatibility --audio-driver Dummy --fixed-fps 30 --path . res://tests/shots.tscn 2>&1 | tee /tmp/shots.log | grep -E "draws|SHADER|rror" || true
-          ! grep -E "SHADER ERROR|Shader compilation failed|SCRIPT ERROR" /tmp/shots.log
-          python3 -c "import glob,os; f=glob.glob('tests/raw/*.png'); print(len(f),'pictures', [os.path.getsize(x)//1024 for x in f]); assert len(f)>=36 and min(os.path.getsize(x) for x in f)>120000"
+          SHOT=start_view,above,arsenal,tower,hold_pistol LIBGL_ALWAYS_SOFTWARE=1 timeout 600 xvfb-run -a -s '-screen 0 1280x720x24' godot --rendering-method gl_compatibility --audio-driver Dummy --fixed-fps 72 --path . res://tests/shots.tscn > /tmp/shots.log 2>&1 || true
+          if grep -E "SHADER ERROR|Shader compilation failed|SCRIPT ERROR" /tmp/shots.log; then exit 1; fi
+          ls -la tests/raw
       - uses: actions/upload-artifact@v4
         if: always()
-        with: { name: pictures, path: tests/raw/*.png, if-no-files-found: ignore, retention-days: 3 }
-      - name: Export the APK
+        with: { name: pictures, path: tests/raw/*.png, if-no-files-found: ignore, retention-days: 5 }
+      - name: Build the APK
         run: |
           set -euo pipefail
           yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses >/dev/null || true
           mkdir -p ~/.config/godot build
           printf '[gd_resource type="EditorSettings" format=3]\n\n[resource]\nexport/android/java_sdk_path = "%s"\nexport/android/android_sdk_path = "%s"\n' "$JAVA_HOME" "$ANDROID_HOME" > ~/.config/godot/editor_settings-4.6.tres
-          sed -i "s|^version/code=.*|version/code=${GITHUB_RUN_NUMBER}|; s|^version/name=.*|version/name=\"$(cat VERSION).${GITHUB_RUN_NUMBER}\"|" export_presets.cfg
-          export GODOT_ANDROID_KEYSTORE_RELEASE_PATH="$PWD/test.keystore" GODOT_ANDROID_KEYSTORE_RELEASE_USER=androiddebugkey GODOT_ANDROID_KEYSTORE_RELEASE_PASSWORD=android
-          for try in 1 2 3 4; do
-            godot --headless --install-android-build-template --export-release Quest "build/$APK" 2>&1 | tail -60 || true
-            [ -s "build/$APK" ] && break
-            echo "try $try failed, waiting"; sleep $((try * 45))
+          V="$(cat VERSION).${GITHUB_RUN_NUMBER}"
+          sed -i "s|^version/code=.*|version/code=${GITHUB_RUN_NUMBER}|; s|^version/name=.*|version/name=\"$V\"|" export_presets.cfg
+          export GODOT_ANDROID_KEYSTORE_RELEASE_PATH="$PWD/ragyard.keystore" GODOT_ANDROID_KEYSTORE_RELEASE_USER=ragyard GODOT_ANDROID_KEYSTORE_RELEASE_PASSWORD=ragyard1
+          for n in 1 2 3; do
+            godot --headless --path . --install-android-build-template --export-release Quest build/Ragyard.apk 2>&1 | tail -50 || true
+            [ -s build/Ragyard.apk ] && break
+            sleep $((n * 30))
           done
-          test -s "build/$APK"
+          test -s build/Ragyard.apk
       - name: Check the APK
         run: |
           set -euo pipefail
           BT=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
-          "$BT/apksigner" verify --print-certs "build/$APK" | head -3
-          "$BT/aapt2" dump badging "build/$APK" | grep -E "^package|sdkVersion|targetSdk|native-code|uses-feature|launchable"
-          "$BT/aapt2" dump badging "build/$APK" | grep -q "name='com.reefhaul.game'"
-          "$BT/aapt2" dump xmltree --file AndroidManifest.xml "build/$APK" | grep -iE "oculus|IMMERSIVE_HMD|headtracking|supportedDevices|quest|focusaware" || true
-          unzip -l "build/$APK" | grep -E "\.so$|cave.scn"
-          unzip -l "build/$APK" | grep -q "cave.scn"
-          "$BT/aapt2" dump xmltree --file AndroidManifest.xml "build/$APK" | grep -q "com.oculus.intent.category.VR"
-          unzip -l "build/$APK" | grep -q libopenxr_loader.so
+          "$BT/apksigner" verify --print-certs build/Ragyard.apk | head -2
+          "$BT/aapt2" dump badging build/Ragyard.apk | grep -E "^package|sdkVersion|targetSdk|native-code"
+          "$BT/aapt2" dump badging build/Ragyard.apk | grep -q "name='com.ragyard.game'"
+          "$BT/aapt2" dump xmltree --file AndroidManifest.xml build/Ragyard.apk > /tmp/manifest.txt
+          grep -q "com.oculus.intent.category.VR" /tmp/manifest.txt
+          grep -E "supportedDevices|headtracking" /tmp/manifest.txt | head
+          unzip -l build/Ragyard.apk | grep -q "libopenxr_loader.so"
+          unzip -l build/Ragyard.apk | grep -q "world.res"
           ls -la build
       - name: Publish
         env: { GH_TOKEN: "${{ github.token }}" }
         run: |
-          cp "build/$APK" build/StickyPalms.apk     # the link from before keeps working: it is the same file
-          gh release create "v$(cat VERSION).${GITHUB_RUN_NUMBER}" "build/$APK" build/StickyPalms.apk --title "Reefhaul $(cat VERSION).${GITHUB_RUN_NUMBER}" --notes "Quest test build. Download Reefhaul.apk and install it on the headset."
+          V="$(cat VERSION).${GITHUB_RUN_NUMBER}"
+          gh release create "v$V" build/Ragyard.apk --latest --title "Ragyard $V" --notes "Install Ragyard.apk on the Quest 3. This link always has the newest version: https://github.com/${GITHUB_REPOSITORY}/releases/latest/download/Ragyard.apk"

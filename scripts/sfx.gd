@@ -1,128 +1,95 @@
 extends Node
-## Plays the sounds in res://audio (made by tools/make_audio.py). "hit_rock" picks one of hit_rock_0, hit_rock_1, ... each time.
-## Every cave has its own echo, and under water everything is muffled.
+## Every sound in the game. Sfx.play("name", where, loudness in dB, how much the pitch may wander, pitch).
 
-const AMBIENCE: Dictionary = {"cove": "amb_camp", "falls": "amb_lake", "glow": "amb_grotto", "crystal": "amb_crystal", "ember": "amb_forge", "vault": "amb_deep", "heart": "amb_heart",
-	"reef": "amb_reef", "meadow": "amb_reef", "kelp": "amb_kelp", "wreck": "amb_wreck", "ruins": "amb_ruins", "blue": "amb_wreck",
-	"star": "amb_hollow", "bones": "amb_trench", "vents": "amb_trench", "hollow": "amb_hollow", "light": "amb_trench", "dock": "amb_trench", "abyss": "amb_trench", "song": "amb_hollow"}
-const ECHO: Dictionary = {"cove": 0.14, "falls": 0.24, "glow": 0.20, "crystal": 0.30, "ember": 0.22, "vault": 0.18, "heart": 0.34}
-const DRY: Array[String] = ["cove", "falls", "glow", "crystal", "ember", "vault", "heart"]
-var streams: Dictionary = {}
-var pool: Array[AudioStreamPlayer3D] = []
-var idx: int = 0
+const VOICES: int = 26
+var _lib: Dictionary = {}                 # "name" -> [streams], from name_0, name_1 ...
+var _pool: Array[AudioStreamPlayer3D] = []
+var _next: int = 0
 var _last: Dictionary = {}
-var _amb: Array[AudioStreamPlayer] = []
-var _amb_on: int = 0
-var _amb_name: String = ""
-var _echo: AudioEffectReverb
-var _muffle: AudioEffectLowPassFilter
-var _echo_to: float = 0.1
-var _dull_to: float = 20000.0
+var _loops: Dictionary = {}
+var log_: Dictionary = {}                 ## how often each sound was asked for (tests look here)
 
 
 func _ready() -> void:
-	AudioServer.add_bus()
-	var b: int = AudioServer.bus_count - 1
-	AudioServer.set_bus_name(b, "World")
-	_muffle = AudioEffectLowPassFilter.new()
-	_muffle.cutoff_hz = 20000.0
-	AudioServer.add_bus_effect(b, _muffle)
-	_echo = AudioEffectReverb.new()
-	_echo.room_size = 0.62
-	_echo.damping = 0.72
-	_echo.spread = 0.9
-	_echo.hipass = 0.12
-	_echo.wet = 0.1
-	_echo.dry = 1.0
-	AudioServer.add_bus_effect(b, _echo)
-	var takes: Dictionary = (load("res://audio/takes.json") as JSON).data
-	for n: String in takes.keys():
-		var list: Array[AudioStream] = []
-		if int(takes[n]) == 0:
-			list.append(load("res://audio/%s.wav" % n))
-		for i: int in int(takes[n]):
-			list.append(load("res://audio/%s_%d.wav" % [n, i]))
-		streams[n] = list
-	for i: int in 24:
+	process_mode = Node.PROCESS_MODE_ALWAYS
+	if DirAccess.dir_exists_absolute("res://audio"):
+		for f: String in ResourceLoader.list_directory("res://audio"):
+			if not f.ends_with(".res"):
+				continue
+			var n: String = f.get_basename()
+			var cut: int = n.rfind("_")
+			if cut > 0 and n.substr(cut + 1).is_valid_int():
+				n = n.substr(0, cut)
+			if not _lib.has(n):
+				_lib[n] = []
+			_lib[n].append(load("res://audio/" + f))
+	for i: int in VOICES:
 		var p: AudioStreamPlayer3D = AudioStreamPlayer3D.new()
-		p.unit_size = 4.0
-		p.max_distance = 34.0
-		p.bus = &"World"
+		p.unit_size = 5.0
+		p.max_distance = 140.0
 		p.attenuation_filter_cutoff_hz = 9000.0
+		p.attenuation_filter_db = -14.0
+		p.panning_strength = 1.3
+		p.max_polyphony = 1
 		add_child(p)
-		pool.append(p)
-	for i: int in 2:
-		var a: AudioStreamPlayer = AudioStreamPlayer.new()
-		a.volume_db = -60.0
-		a.bus = &"World"
-		add_child(a)
-		_amb.append(a)
+		_pool.append(p)
 
 
-func looped(n: String) -> AudioStreamWAV:
-	var s: AudioStreamWAV = load("res://audio/%s.wav" % n)
-	s.loop_mode = AudioStreamWAV.LOOP_FORWARD
-	s.loop_end = int(s.get_length() * s.mix_rate)
-	return s
+func has(n: String) -> bool:
+	return _lib.has(n)
 
 
-## Fades to the background sound and echo of an area.
-func area(zone: String) -> void:
-	_echo_to = float(ECHO.get(zone, 0.10))
-	var n: String = AMBIENCE.get(zone, "amb_cave")
-	if n == _amb_name:
+func play(n: String, at: Vector3, db: float = 0.0, wander: float = 0.06, pitch: float = 1.0) -> void:
+	log_[n] = int(log_.get(n, 0)) + 1
+	if not _lib.has(n):
 		return
-	_amb_name = n
-	_amb_on = 1 - _amb_on
-	_amb[_amb_on].stream = looped(n)
-	_amb[_amb_on].play()
-
-
-func under_water(on: bool) -> void:
-	_dull_to = 1500.0 if on else 20000.0
-
-
-func _process(dt: float) -> void:
-	_echo.wet = move_toward(_echo.wet, _echo_to, dt * 0.25)
-	_muffle.cutoff_hz = lerpf(_muffle.cutoff_hz, _dull_to, 1.0 - exp(-9.0 * dt))
-	for i: int in 2:
-		var goal: float = -13.0 if i == _amb_on else -60.0
-		_amb[i].volume_db = move_toward(_amb[i].volume_db, goal, dt * 22.0)
-		if i != _amb_on and _amb[i].playing and _amb[i].volume_db < -59.0:
-			_amb[i].stop()
-
-
-func play(n: String, at: Vector3, db: float = 0.0, spread: float = 0.06, pitch: float = 1.0) -> void:
-	if not streams.has(n):
-		push_warning("no sound called " + n)
+	var now: int = Time.get_ticks_msec()
+	if now - int(_last.get(n, -99)) < 22:      # the same sound twice at once only gets louder, not better
 		return
-	var list: Array = streams[n]
-	var k: int = randi() % list.size()
-	if list.size() > 1 and k == int(_last.get(n, -1)):   # never the same take twice in a row
-		k = (k + 1) % list.size()
-	_last[n] = k
-	var p: AudioStreamPlayer3D = pool[idx]
-	idx = (idx + 1) % pool.size()
-	p.stream = list[k]
+	_last[n] = now
+	var list: Array = _lib[n]
+	var p: AudioStreamPlayer3D = null
+	for i: int in VOICES:
+		var q: AudioStreamPlayer3D = _pool[(_next + i) % VOICES]
+		if not q.playing:
+			p = q
+			_next = (_next + i + 1) % VOICES
+			break
+	if p == null:
+		p = _pool[_next]
+		_next = (_next + 1) % VOICES
+	p.stream = list[randi() % list.size()]
 	p.global_position = at
-	p.volume_db = db + randf_range(-1.0, 0.5)
-	p.pitch_scale = pitch * randf_range(1.0 - spread, 1.0 + spread)
-	p.play()
-
-
-## A looping sound stuck to a place, like a waterfall.
-func place_loop(parent: Node, n: String, at: Vector3, db: float, reach: float) -> void:
-	var p: AudioStreamPlayer3D = loop_on(parent, n, db)
-	p.unit_size = reach * 0.25
-	p.max_distance = reach
-	p.global_position = at
-
-
-func loop_on(parent: Node, n: String, db: float) -> AudioStreamPlayer3D:
-	var p: AudioStreamPlayer3D = AudioStreamPlayer3D.new()
-	p.stream = looped(n)
 	p.volume_db = db
-	p.bus = &"World"
-	parent.add_child(p)
+	p.pitch_scale = maxf(0.05, pitch * randf_range(1.0 - wander, 1.0 + wander) * lerpf(0.45, 1.0, clampf(Engine.time_scale, 0.0, 1.0)))
 	p.play()
-	return p
+
+
+## A gunshot: the crack here, then the same shot coming back from the building and the city.
+func shot(n: String, at: Vector3, big: float) -> void:
+	play(n, at, 6.0, 0.04)
+	play("tail", at, 0.0 + big * 3.0, 0.06, clampf(1.15 - big * 0.18, 0.7, 1.2))
+	for e: Array in [[0.14, Vector3(0, 12, -22), -11.0, 0.86], [0.33, Vector3(34, 6, -8), -16.0, 0.74], [0.55, Vector3(-60, 10, -70), -13.0, 0.6]]:
+		get_tree().create_timer(e[0], true, false, false).timeout.connect(func() -> void: play("echo", e[1], e[2] + big * 3.0, 0.05, e[3]))
+
+
+## A sound that keeps running on something: motors, stretching rubber. loud 0 stops it.
+func loop(key: String, n: String, on: Node3D, loud: float, pitch: float = 1.0) -> void:
+	var p: AudioStreamPlayer3D = _loops.get(key)
+	if loud <= 0.01:
+		if p != null and is_instance_valid(p):
+			p.queue_free()
+		_loops.erase(key)
+		return
+	if p == null or not is_instance_valid(p):
+		if not _lib.has(n) or on == null or not on.is_inside_tree():
+			return
+		p = AudioStreamPlayer3D.new()
+		p.stream = _lib[n][0]
+		p.unit_size = 4.0
+		p.max_distance = 90.0
+		on.add_child(p)
+		p.play()
+		_loops[key] = p
+	p.volume_db = linear_to_db(loud)
+	p.pitch_scale = maxf(0.05, pitch)
