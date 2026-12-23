@@ -568,3 +568,12 @@ func tools() -> void:
 			g.queue_free()
 		press(1, false)
 		await frames(2)
+
+
+func skyline() -> void:
+	from(Vector3(-4, 25.6, -15.0), Vector3(-60, 6, 30), 74)
+	await frames(6)
+	await snap("sky1")
+	from(Vector3(-20, 24, 24.0), Vector3(-2, 6, -16), 74)
+	await frames(6)
+	await snap("sky2")

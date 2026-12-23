@@ -373,8 +373,8 @@ func _controls() -> void:
 	s.add_child(Mat.node("board"))
 	Mat.collide(s, "board")
 	add_child(s)
-	s.position = Vector3(-5.6, 0, 12.9)
-	s.rotation.y = 1.20
+	s.position = Vector3(-5.2, 0, 14.0)
+	s.rotation.y = 1.36
 	for k: int in 2:                 # two texts, not eighteen: every text is something more to draw
 		var l: Label3D = Mat.text("\n".join(CONTROLS.map(func(r: Array) -> String: return r[k])), 0.072)
 		l.line_spacing = 46.0

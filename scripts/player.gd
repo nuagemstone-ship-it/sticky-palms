@@ -272,7 +272,7 @@ func _fly(dt: float) -> void:
 			velocity.x *= before / now
 			velocity.z *= before / now
 	_walk(dt)
-	velocity = velocity.limit_length(26.0)
+	velocity = velocity.limit_length(22.0)
 
 
 ## Walking slowly with the left stick, for when your arms want a rest.

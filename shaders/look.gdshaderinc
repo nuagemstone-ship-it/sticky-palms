@@ -39,7 +39,7 @@ vec3 sky_tone(vec3 v) {
 vec3 haze(vec3 c, vec3 world, vec3 eye) {
 	vec3 v = world - eye;
 	float d = length(v);
-	float k = 1.0 - exp(-max(d - 6.0, 0.0) * haze_k);
+	float k = max(1.0 - exp(-max(d - 6.0, 0.0) * haze_k), smoothstep(5.0, 42.0, -world.y));      // everything far below melts away
 	return mix(c, sky_tone(v / max(d, 0.001)), k);
 }
 
