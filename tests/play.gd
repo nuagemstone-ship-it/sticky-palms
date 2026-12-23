@@ -488,6 +488,30 @@ func ways() -> void:
 			["from Glow Grotto through the water to the sea", [Vector3(46, -23.5, 65), Vector3(47, -26, 64), Vector3(64, -26, 52), Vector3(88, -17, 42), Vector3(90, -13, 34)]]]:
 		var why: String = await _go(q[1])
 		ok("there is a way " + str(q[0]), why == "", why)
+	var b: Transform3D = w.wreck_back.global_transform
+	var f: Transform3D = w.wreck_front.global_transform
+	for q: Array in [["over the deck to the captain", [b * Vector3(0.8, 4.4, -2.5), b * Vector3(1.0, 3.5, 1.5), b * Vector3(1.0, 3.4, 4.0), b * Vector3(0.0, 3.3, 5.0), b * Vector3(0.0, 3.2, 6.1)]],
+			["under the deck to the chest in the stern", [b * Vector3(0.3, 1.5, -2.0), b * Vector3(0.2, 1.4, 1.5), b * Vector3(-0.6, 1.2, 3.2)]],
+			["into the bow", [f * Vector3(0.2, 1.6, 2.0), f * Vector3(0.2, 1.5, -1.5), f * Vector3(0.3, 1.3, -3.6)]]]:
+		var why: String = await _go(q[1])
+		ok("there is a way " + str(q[0]), why == "", why)
+	var tight: int = 0
+	var cap: CapsuleShape3D = CapsuleShape3D.new()
+	cap.radius = 0.2
+	cap.height = 0.72
+	var pq: PhysicsShapeQueryParameters3D = PhysicsShapeQueryParameters3D.new()
+	pq.shape = cap
+	pq.collision_mask = 1
+	for n: Node in get_tree().get_nodes_in_group("chests"):
+		var fits: bool = false
+		for x: float in [-0.4, 0.0, 0.4]:
+			for y: float in [0.65, 0.85, 1.0]:
+				pq.transform.origin = (n as Node3D).global_transform * Vector3(x, y, 0.85)
+				fits = fits or get_world_3d().direct_space_state.intersect_shape(pq, 1).is_empty()
+		if not fits:
+			tight += 1
+			print("  no room in front of the chest at ", (n as Node3D).global_position, " ", (n as Chest).zone)
+	ok("there is room in front of every chest", tight == 0)
 	for z: String in w.data["rooms"].keys():
 		var c: Vector3 = w.v3(w.data["rooms"][z]["c"])
 		pl.body.global_position = Vector3(0, -8, 0)

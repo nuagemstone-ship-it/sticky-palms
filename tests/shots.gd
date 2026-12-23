@@ -13,6 +13,8 @@ func _ready() -> void:
 	Game.saving = false
 	Game.fresh()
 	Game.coins = 640
+	for z: String in World.NAMES.keys():      # no signs in the way of the view
+		Game.story["seen"][z] = true
 	Game.tune = Game.TUNE_DEFAULT.duplicate()
 	var main: Node3D = (load("res://main.tscn") as PackedScene).instantiate()
 	add_child(main)
@@ -41,11 +43,31 @@ func _ready() -> void:
 		for i: int in 2:
 			var p: Paw = pl.paws[i]
 			p.ctrl.global_transform = pl.cam.global_transform * Transform3D(Basis.from_euler(Vector3(0.9, 0, 0)), Vector3(-0.22 if i == 0 else 0.22, -0.17, -0.40))
+			if v[0] in ["tools", "tools2", "hunt"]:
+				p.ctrl.global_transform = pl.cam.global_transform * Transform3D(Basis.from_euler(Vector3(0.35 if v[0] == "tools2" else 0.1, 0, 0)), Vector3(-0.20 if i == 0 else 0.20, -0.20, -0.42))
+				var kind: String = {"tools": "detector", "tools2": "scooter", "hunt": "pick"}[v[0]]
+				if i == 1:
+					var g: Gear = null
+					for n: Node in get_tree().get_nodes_in_group("gear"):
+						if (n as Gear).kind == kind:
+							g = n
+					if g == null:
+						g = Gear.make("scoot1")
+						g.player = pl
+						w.add_child(g)
+					if g.state != Gear.HAND:
+						for q: Paw in pl.paws:
+							if q.gear != null:
+								q.gear.to_belt(0 if pl.belt(0) == null else 1)
+						g.hold(p, true)
+				if v[0] == "hunt" and i == 1:
+					w.hunt.banner("YOUR HUNT", str(w.hunt.now()["say"]) + "\nThe orange arrow on your left wrist shows the way", Vector3.INF, 7.0)
 			if v[0] == "wrist":
 				p.ctrl.global_transform = pl.cam.global_transform * Transform3D(Basis(Vector3.BACK, 1.75 if i == 0 else -1.75) * Basis(Vector3.UP, PI * 0.5 if i == 0 else -PI * 0.5), Vector3(0.02 if i == 0 else -0.02, 0.06 if i == 0 else -0.09, -0.26))
 			p.pos = p.ctrl.global_position
-		for i: int in 4:
+		for i: int in 4 if not v[0] in ["hunt"] else 14:
 			await get_tree().process_frame
+			pl._carry_all(0.05)
 			w._glide(v[1], 1.0)
 		await RenderingServer.frame_post_draw
 		get_viewport().get_texture().get_image().save_png("res://tests/raw/%s.png" % v[0])
@@ -65,6 +87,10 @@ func _things(w: World) -> Array:
 	out.append(["wrist", Vector3(-1, 2.2, 63), Vector3(-1, 1.2, 60)])
 	for q: Array in [["t_falls", Vector3(-14, 3.6, 62), Vector3(-24, -1.5, 67)], ["t_glow", Vector3(27, -4, 68), Vector3(40, -14, 73)], ["t_cryst", Vector3(-59, -14, 86), Vector3(-60, -22, 90)], ["t_sea", Vector3(-60, -19, 53), Vector3(-80, -17, 43)], ["isle", Vector3(-30, 2.0, 26), Vector3(4, 6, 50)], ["isle2", Vector3(20, 9, 88), Vector3(-10, 8, 60)], ["reef3", Vector3(26, -8, -14), Vector3(8, -12, -30)], ["reef4", Vector3(-24, -7, -20), Vector3(-10, -11, -34)], ["kelp2", Vector3(-62, -18, -50), Vector3(-46, -16, -70)], ["wreck3", Vector3(80, -18, -24), Vector3(66, -21, -12)], ["mead2", Vector3(-76, -6, -6), Vector3(-58, -11, 14)], ["ruins3", Vector3(22, -22, -90), Vector3(2, -26, -72)]]:
 		out.append(q)
+	var dg: Vector3 = w.hunt.digs[int(Game.story["dig"])].global_position
+	out.append(["tools", dg + Vector3(1.6, 1.5, 2.6), dg])
+	out.append(["tools2", dg + Vector3(3.0, 1.8, 6.0), dg + Vector3(0, 0.5, 0)])
+	out.append(["hunt", World.HOME + Vector3(0, 1.0, 0.5), World.HOME + Vector3(0, 0.9, -10)])
 	near.call("gate", Vector3(8, w.gate_y, -78), Vector3(3.5, 4.0, 9.5))
 	near.call("great", w.hunt.gate._great_at, Vector3(3.0, 0.2, 7.5))
 	var o: Node3D = null

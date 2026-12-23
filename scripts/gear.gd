@@ -246,8 +246,8 @@ func follow(dt: float) -> void:
 			var b: Basis = Basis(Vector3.UP, player.yaw)
 			var tilt: Basis = Basis.from_euler(Vector3(0.10, PI, 1.2 if side == 0 else -1.2)) if kind == "pick" else Basis.from_euler(Vector3(-1.2, PI, 0))
 			if kind == "detector":
-				tilt = Basis.from_euler(Vector3(-0.95, PI, 0))
-			global_transform = Transform3D(b * tilt, player.head_pos() + b * BELT_AT[side])
+				tilt = Basis.from_euler(Vector3(-0.34, PI, 0))      # hangs back along your hip, out of the way
+			global_transform = Transform3D(b * tilt, player.head_pos() + b * (BELT_AT[side] + (Vector3(0, -0.03, 0.17) if kind == "detector" else Vector3.ZERO)))
 		BACK:
 			global_position = player.head_pos() + Basis(Vector3.UP, player.yaw) * Vector3(0, -0.22, 0.16)
 	if _squash > 0.0:
