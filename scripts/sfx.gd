@@ -1,8 +1,11 @@
 extends Node
 ## Plays the sounds in res://audio (made by tools/make_audio.py). "hit_rock" picks one of hit_rock_0, hit_rock_1, ... each time.
-## Every area has its own air and echo, and under water everything is muffled.
+## Every cave has its own echo, and under water everything is muffled.
 
-const ECHO: Dictionary = {"drain": 0.30, "room": 0.10, "street": 0.05, "beach": 0.03}
+const AMBIENCE: Dictionary = {"cove": "amb_camp", "falls": "amb_lake", "glow": "amb_grotto", "crystal": "amb_crystal", "ember": "amb_forge", "vault": "amb_deep", "heart": "amb_heart",
+	"reef": "amb_reef", "meadow": "amb_reef", "kelp": "amb_kelp", "wreck": "amb_wreck", "ruins": "amb_ruins", "blue": "amb_wreck"}
+const ECHO: Dictionary = {"cove": 0.14, "falls": 0.24, "glow": 0.20, "crystal": 0.30, "ember": 0.22, "vault": 0.18, "heart": 0.34}
+const DRY: Array[String] = ["cove", "falls", "glow", "crystal", "ember", "vault", "heart"]
 var streams: Dictionary = {}
 var pool: Array[AudioStreamPlayer3D] = []
 var idx: int = 0
@@ -64,8 +67,8 @@ func looped(n: String) -> AudioStreamWAV:
 
 ## Fades to the background sound and echo of an area.
 func area(zone: String) -> void:
-	_echo_to = float(ECHO.get(zone.trim_suffix("_night"), 0.05))
-	var n: String = "amb_" + zone
+	_echo_to = float(ECHO.get(zone, 0.10))
+	var n: String = AMBIENCE.get(zone, "amb_cave")
 	if n == _amb_name:
 		return
 	_amb_name = n
@@ -75,7 +78,7 @@ func area(zone: String) -> void:
 
 
 func under_water(on: bool) -> void:
-	_dull_to = 620.0 if on else 20000.0
+	_dull_to = 1500.0 if on else 20000.0
 
 
 func _process(dt: float) -> void:

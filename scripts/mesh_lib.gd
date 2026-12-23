@@ -1,6 +1,6 @@
 class_name MeshLib
 extends RefCounted
-## Small shapes built in code, text and splashes. The real models come from Blender, see models.gd.
+## Small shapes built in code, text and bursts of chips. The real models come from Blender, see models.gd.
 ## Colour alpha = how much it glows.
 
 static var _mat: ShaderMaterial
@@ -88,8 +88,66 @@ func tube(a: Vector3, b: Vector3, r0: float, r1: float, sides: int, col: Color) 
 	return self
 
 
+## Lumpy ball, squashed by the transform's basis.
+func blob(xf: Transform3D, jitter: float, sd: int, col: Color, detail: int = 1) -> MeshLib:
+	_part_id += 1
+	var g: float = (1.0 + sqrt(5.0)) / 2.0
+	var vs: Array[Vector3] = [Vector3(-1, g, 0), Vector3(1, g, 0), Vector3(-1, -g, 0), Vector3(1, -g, 0), Vector3(0, -1, g), Vector3(0, 1, g),
+		Vector3(0, -1, -g), Vector3(0, 1, -g), Vector3(g, 0, -1), Vector3(g, 0, 1), Vector3(-g, 0, -1), Vector3(-g, 0, 1)]
+	var fs: Array[Vector3i] = [Vector3i(0, 11, 5), Vector3i(0, 5, 1), Vector3i(0, 1, 7), Vector3i(0, 7, 10), Vector3i(0, 10, 11), Vector3i(1, 5, 9),
+		Vector3i(5, 11, 4), Vector3i(11, 10, 2), Vector3i(10, 7, 6), Vector3i(7, 1, 8), Vector3i(3, 9, 4), Vector3i(3, 4, 2), Vector3i(3, 2, 6),
+		Vector3i(3, 6, 8), Vector3i(3, 8, 9), Vector3i(4, 9, 5), Vector3i(2, 4, 11), Vector3i(6, 2, 10), Vector3i(8, 6, 7), Vector3i(9, 8, 1)]
+	var tris: Array[PackedVector3Array] = []
+	for f: Vector3i in fs:
+		tris.append(PackedVector3Array([vs[f.x].normalized(), vs[f.y].normalized(), vs[f.z].normalized()]))
+	for _i: int in detail:
+		var nx: Array[PackedVector3Array] = []
+		for t: PackedVector3Array in tris:
+			var ab: Vector3 = (t[0] + t[1]).normalized()
+			var bc: Vector3 = (t[1] + t[2]).normalized()
+			var ca: Vector3 = (t[2] + t[0]).normalized()
+			nx.append(PackedVector3Array([t[0], ab, ca]))
+			nx.append(PackedVector3Array([ab, t[1], bc]))
+			nx.append(PackedVector3Array([ca, bc, t[2]]))
+			nx.append(PackedVector3Array([ab, bc, ca]))
+		tris = nx
+	for t: PackedVector3Array in tris:
+		var p: Array[Vector3] = []
+		for q: Vector3 in t:
+			var k: Vector3i = Vector3i((q * 50.0).round())
+			var r: float = float(posmod(hash(k + Vector3i(sd, sd * 7, sd * 13)), 1000)) / 1000.0
+			p.append(xf * (q * (1.0 + (r - 0.5) * 2.0 * jitter)))
+		tri(p[0], p[1], p[2], xf.origin, col)
+	return self
+
+
+func crystal(base: Vector3, dir: Vector3, h: float, r: float, col: Color) -> MeshLib:
+	var d: Vector3 = dir.normalized()
+	tube(base, base + d * h * 0.7, r * 0.8, r, 6, col)
+	tube(base + d * h * 0.7, base + d * h, r, 0.0, 6, col.lightened(0.25))
+	return self
+
+
 func gloss(v: float) -> MeshLib:
 	shine = v
+	return self
+
+
+## Adds a thin ink outline: a slightly bigger inside-out copy of each shape.
+func ink(width: float, col: Color = Color(0.13, 0.08, 0.12, 0.0)) -> MeshLib:
+	var smooth: Dictionary = {}
+	var count: int = _v.size()
+	for i: int in count:
+		var k: Vector4i = Vector4i(roundi(_v[i].x * 2000.0), roundi(_v[i].y * 2000.0), roundi(_v[i].z * 2000.0), _part[i])
+		smooth[k] = (smooth.get(k, Vector3.ZERO) as Vector3) + _n[i]
+	for i: int in range(0, count, 3):
+		for j: int in [i, i + 2, i + 1]:
+			var k: Vector4i = Vector4i(roundi(_v[j].x * 2000.0), roundi(_v[j].y * 2000.0), roundi(_v[j].z * 2000.0), _part[j])
+			_v.append(_v[j] + (smooth[k] as Vector3).normalized() * width)
+			_n.append(-_n[j])
+			_c.append(col)
+			_uv.append(Vector2(-1, 0))
+			_part.append(-1)
 	return self
 
 
@@ -126,9 +184,27 @@ static func up_basis(n: Vector3, spin: float = 0.0) -> Basis:
 	return Basis(x, y, x.cross(y)).rotated(y, spin)
 
 
-## Words in the game's clean font.
-static func text(s: String, size: float, col: Color = Color(1, 1, 1)) -> Label3D:
-	return Fonts.label(s, size * 0.86, col, 700)
+static var _font: Font
+
+
+static func font() -> Font:
+	if _font == null:
+		_font = load("res://fonts/lilita.woff2")
+	return _font
+
+
+static func text(s: String, size: float, col: Color = Color(1, 0.96, 0.86)) -> Label3D:
+	var l: Label3D = Label3D.new()
+	l.font = font()
+	l.text = s
+	l.font_size = 64
+	l.pixel_size = size / 64.0
+	l.outline_size = 14
+	l.outline_modulate = Color(0.11, 0.07, 0.10)
+	l.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
+	l.modulate = col
+	l.shaded = false
+	return l
 
 
 static var _bit_mats: Dictionary = {}

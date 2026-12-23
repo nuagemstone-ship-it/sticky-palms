@@ -1,8 +1,5 @@
 """Small modelling kit on top of Blender (bpy). Everything is modelled in Godot's axes: Y is up.
-Each model ends up as plain arrays that tools/bake.gd turns into res://models/*.res.
-Round things are smooth, edges are softly rounded, nothing has an outline."""
-SMOOTH = .40      # corners flatter than about 66 degrees blend into each other
-TONE = .30        # how much of the painted light and dark on a model is kept: the real light does the work now
+Each model ends up as plain arrays that tools/bake.gd turns into res://models/*.res."""
 import bpy, bmesh, math, json, os, sys
 import numpy as np
 from mathutils import Vector, Matrix, Euler, noise
@@ -48,9 +45,8 @@ def box(size, m=None, bev=.0, cuts=0, taper=(1, 1)):
         t = v.co.y + .5; v.co.x *= 1 + (taper[0] - 1) * t; v.co.z *= 1 + (taper[1] - 1) * t
         v.co = V((v.co.x * size[0], v.co.y * size[1], v.co.z * size[2]))
     o = bevel(obj(bm), bev); return put(o, m) if m else o
-def more(n, r): return max(n, 8 if r < .03 else (10 if r < .07 else (14 if r < .2 else 20))) if n > 4 else n   # enough sides to look round
 def tube(a, b, r0, r1, n=8, bev=0., cap=True):
-    n = more(n, max(r0, r1)); a, b = V(a), V(b); L = (b - a).length; bm = bmesh.new()
+    a, b = V(a), V(b); L = (b - a).length; bm = bmesh.new()
     lo = [bm.verts.new((math.cos(t) * r0, 0, math.sin(t) * r0)) for t in np.arange(n) * 2 * math.pi / n]
     if r1 > 1e-5:
         hi = [bm.verts.new((math.cos(t) * r1, L, math.sin(t) * r1)) for t in np.arange(n) * 2 * math.pi / n]
@@ -62,7 +58,6 @@ def tube(a, b, r0, r1, n=8, bev=0., cap=True):
     bmesh.ops.recalc_face_normals(bm, faces=bm.faces[:]); return put(bevel(obj(bm), bev), aim(a, b - a))
 def loft(path, rad, n=8, shape=None, caps=True, up=(0, 1, 0), closed=False, twist=0.):
     """Sweeps a cross-section along path. rad: number or (wide, high) per point. shape: list of 2D points or None for a circle."""
-    if shape is None: big = [q if not hasattr(q, "__len__") else max(q) for q in (rad if isinstance(rad, (list, np.ndarray)) else [rad])]; n = more(n, max(big))
     P = [V(p) for p in path]; k = len(P); sh = shape or [(math.cos(t), math.sin(t)) for t in np.arange(n) * 2 * math.pi / n]; n = len(sh); bm = bmesh.new(); rings = []; ref = V(up)
     for i, p in enumerate(P):
         t = ((P[(i + 1) % k] - P[i - 1]) if closed else (P[min(i + 1, k - 1)] - P[max(i - 1, 0)])).normalized(); x = ref.cross(t)
@@ -122,7 +117,6 @@ def chunk(size, m=None, seed=0, n=11, flat=None):
     if flat is not None: p[:, 1] = np.maximum(p[:, 1], -flat)
     o = hull(p * np.array(size)); return put(o, m) if m else o
 def ball(m=None, seg=10, rings=7, sub=None):
-    seg, rings = max(12, int(seg * 1.4)), max(8, int(rings * 1.4))
     bm = bmesh.new()
     if sub is not None: bmesh.ops.create_icosphere(bm, subdivisions=sub, radius=1)
     else: bmesh.ops.create_uvsphere(bm, u_segments=seg, v_segments=rings, radius=1, matrix=Matrix.Rotation(math.pi / 2, 4, "X"))
@@ -150,11 +144,11 @@ def sculpt(fn, lo, hi, step, faces=None, smooth=2):
     return o
 
 # ---------- paint ----------
-def paint(o, col, top=None, low=None, wear=.18, dirt=.35, shine=0., glow=0., flat=True, ink=None, var=.06, sway=None, fn=None, tint=0., vein=0., dark=0., alt=None, nf=None):
+def paint(o, col, top=None, low=None, wear=.18, dirt=.35, shine=0., glow=0., flat=True, ink=None, var=.06, sway=None, fn=None, tint=0., vein=0., dark=0., alt=None, nf=None):   # sway goes into UV2.y, so the outline moves along
     """col: main colour. top / low: colours where it faces up / at its foot. wear: lighter edges. fn(p, n, c) -> colour (and glow) for patterns.
     vein: glowing veins inside. dark: share of facets that stay nearly black. alt: (colour, share) for facets of another colour."""
-    o["p"] = json.dumps(dict(shine=shine, glow=glow, flat=flat, ink=ink, wear=wear, dirt=dirt, var=var, tint=tint, vein=vein, dark=dark, alt=None if alt is None else [list(map(float, hexc(alt[0]))), alt[1]])); o["col"] = list(hexc(col)); o["top"] = list(hexc(top if top is not None else col)); o["low"] = list(hexc(low if low is not None else hexc(col) * .72)); FN[o.name] = fn; SW[o.name] = sway; NF[o.name] = nf; TX.pop(o.name, None); return o   # nf(p, n) -> normal: leaves are lit like the round crown they belong to
-FN, SW, NF, TX = {}, {}, {}, {}   # TX: place on the leaf picture for every corner
+    o["p"] = json.dumps(dict(shine=shine, glow=glow, flat=flat, ink=ink, wear=wear, dirt=dirt, var=var, tint=tint, vein=vein, dark=dark, alt=None if alt is None else [list(map(float, hexc(alt[0]))), alt[1]])); o["col"] = list(hexc(col)); o["top"] = list(hexc(top if top is not None else col)); o["low"] = list(hexc(low if low is not None else hexc(col) * .72)); FN[o.name] = fn; SW[o.name] = sway; return o
+FN, SW = {}, {}
 ALL = {}
 
 class Model:
@@ -162,7 +156,7 @@ class Model:
     def add(s, *o): s.parts += o; return o[0] if len(o) == 1 else o
     def turn(s, m): [put(o, m) for o in s.parts]; return s
     def finish(s, ao=.16, ao_k=.55, bones=None, keep=False):
-        VV, NN, CC, UU, TT, II, HV, HN, HC, HU, HI, WB, WW, HB, HW, EE = [[] for _ in range(16)]; base = 0; hb = 0
+        VV, NN, CC, UU, TT, II, HV, HN, HC, HU, HI, WB, WW, HB, HW, EE = [[] for _ in range(16)]; base = 0; hb = 0; HT = []
         polys = []; pv = []; k = 0
         for o in s.parts:
             pv += [v.co.copy() for v in o.data.vertices]; polys += [[i + k for i in p.vertices] for p in o.data.polygons]; k += len(o.data.vertices)
@@ -183,7 +177,7 @@ class Model:
                     w += c; r = tree.ray_cast(q, V(d), ao)
                     if r[0] is not None: h += c * (1 - r[3] / ao)
                 occ[i] = h / max(w, 1e-6)
-            col, top, low = np.array(o["col"]), np.array(o["top"]), np.array(o["low"]); fn = FN.get(o.name); sw = SW.get(o.name); nf = NF.get(o.name); yy0, yy1 = co[:, 1].min(), co[:, 1].max()
+            col, top, low = np.array(o["col"]), np.array(o["top"]), np.array(o["low"]); fn = FN.get(o.name); sw = SW.get(o.name); yy0, yy1 = co[:, 1].min(), co[:, 1].max()
             T = np.array([t.vertices for t in me.loop_triangles]).reshape(-1, 3); fnrm = np.array([t.normal for t in me.loop_triangles]).reshape(-1, 3)
             pn = {}; pc = {}
             for q in me.polygons:
@@ -194,16 +188,12 @@ class Model:
                 (n1, c1), (n2, c2) = r
                 if n1 @ n2 > .88: return 0
                 return 1 if (c2 - c1) @ n1 < 0 else -1
-            fan = [[] for _ in range(nv)]; [fan[i].append(q.index) for q in me.polygons for i in q.vertices]; pnr = np.array([q.normal for q in me.polygons]).reshape(-1, 3); par = np.array([q.area for q in me.polygons]) + 1e-12; seen = {}
-            def soft(i, pg):   # normal of a corner: big faces count more, so flat things stay flat and only their edges look rounded
-                if (i, pg) not in seen: L_ = [q for q in fan[i] if pnr[q] @ pnr[pg] > SMOOTH]; s_ = (pnr[L_] * par[L_][:, None]).sum(0); seen[(i, pg)] = s_ / max(np.linalg.norm(s_), 1e-12)
-                return seen[(i, pg)]
             def shade(i, nrm):
-                g = (co[i, 1] - yy0) / max(yy1 - yy0, 1e-6); u = max(0., nrm[1]); c = col * (1 - u * .55 * TONE) + top * u * .55 * TONE; f = max(0., 1 - g * 1.6) * .8 * TONE; c = c * (1 - f) + low * f; gl = P["glow"]
+                g = (co[i, 1] - yy0) / max(yy1 - yy0, 1e-6); u = max(0., nrm[1]); c = col * (1 - u * .55) + top * u * .55; f = max(0., 1 - g * 1.6) * .8; c = c * (1 - f) + low * f; gl = P["glow"]
                 if fn is not None:
                     r = fn(co[i], nrm, c); c, gl = (r if isinstance(r, tuple) else (r, gl))
-                c = np.asarray(c, float) * (1 + .4 * P["var"] * noise.noise(V(co[i]) * 9.)); e = cur[i]
-                c = c * (1 - .5 * P["dirt"] * np.clip(-e * 1.6, 0, .6)); c = c * (1 - ao_k * occ[i]); return np.clip(c, 0, 1), gl
+                c = np.asarray(c, float) * (1 + P["var"] * noise.noise(V(co[i]) * 9.)); e = cur[i]
+                c = c * (1 + P["wear"] * 2.2 * np.clip(e - .12, 0, .5)) + P["wear"] * .10 * np.clip(e - .12, 0, .5); c = c * (1 - P["dirt"] * np.clip(-e * 1.6, 0, .6)); c = c * (1 - ao_k * occ[i]); return np.clip(c, 0, 1), gl
             pi_ = [t.polygon_index for t in me.loop_triangles]; hs = lambda i, k: (math.sin((i + 1) * 12.9898 + k * 78.233 + nv * 3.1) * 43758.5453) % 1.
             if P["flat"]:
                 n_ = len(T) * 3
@@ -216,25 +206,23 @@ class Model:
                         c, gl = shade(i, nrm)
                         if al: c = np.array(P["alt"][0]) * (.75 + .5 * max(0., nrm[1])); gl *= .5
                         if dk: c = c * .10; gl = 0.
-                        VV.append(co[i]); NN.append(soft(i, pg) if nf is None else nf(co[i], nrm)); CC.append([*c, gl]); UU.append([P["shine"], sw(co[i]) if sw else 0.]); TT.append(TX[o.name][i] if o.name in TX else [P["tint"], 0. if dk else P["vein"] * (.4 if al else 1.)])
+                        VV.append(co[i]); NN.append(nrm); CC.append([*c, gl]); UU.append([P["shine"], sw(co[i]) if sw else 0.]); TT.append([P["tint"], sw(co[i]) if sw else 0.])
                 II.append(np.arange(n_).reshape(-1, 3) + base); base += n_
                 if bones: 
                     for t in T:
                         for i in t: b, w = bones(o, co[i]); WW.append((b, w))
             else:
                 EE += [[9.] * 3] * nv
-                for i in range(nv): c, gl = shade(i, vn[i]); VV.append(co[i]); NN.append(vn[i]); CC.append([*c, gl]); UU.append([P["shine"], sw(co[i]) if sw else 0.]); TT.append([P["tint"], P["vein"]])
+                for i in range(nv): c, gl = shade(i, vn[i]); VV.append(co[i]); NN.append(vn[i]); CC.append([*c, gl]); UU.append([P["shine"], sw(co[i]) if sw else 0.]); TT.append([P["tint"], sw(co[i]) if sw else 0.])
                 II.append(T + base); base += nv
                 if bones: WW += [bones(o, co[i]) for i in range(nv)]
-            th = 0
+            th = s.ink if P["ink"] is None else P["ink"]
             if th > 0:
-                for i in range(nv): HV.append(co[i]); HN.append(vn[i]); c = col * .06 + np.array([.006, .003, .007]); HC.append([*np.clip(c, 0, 1), 0]); HU.append([-1., th]); 
+                for i in range(nv): HV.append(co[i]); HN.append(vn[i]); c = col * .06 + np.array([.006, .003, .007]); HC.append([*np.clip(c, 0, 1), 0]); HU.append([-1., th]); HT.append([0., sw(co[i]) if sw else 0.])
                 if bones: HW += [bones(o, co[i]) for i in range(nv)]
                 HI.append(T[:, ::-1] + hb); hb += nv
-        n_main = len(VV); v = np.array(VV + HV, "<f4"); nr = np.array(NN + HN, "<f4"); c = np.array(CC + HC, float); c[:, :3] = np.sqrt(np.clip(c[:, :3], 0, 1)); u = np.array(UU + HU, "<f4"); idx = np.concatenate(II + [h + n_main for h in HI]).astype("<i4"); tint = np.array(TT + [[0., 0.]] * len(HV), "<f4")
+        n_main = len(VV); v = np.array(VV + HV, "<f4"); nr = np.array(NN + HN, "<f4"); c = np.array(CC + HC, float); c[:, :3] = np.sqrt(np.clip(c[:, :3], 0, 1)); u = np.array(UU + HU, "<f4"); idx = np.concatenate(II + [h + n_main for h in HI]).astype("<i4"); tint = np.array(TT + HT, "<f4")
         idx = idx[:, ::-1]   # Godot wants clockwise fronts
-        if not bones:
-            key = np.round(np.concatenate([v * 4000, nr * 90, c * 250, u * 1000, tint * 100], 1)).astype(np.int64); _, first, inv = np.unique(key, axis=0, return_index=True, return_inverse=True); v, nr, c, u, tint, idx, EE, HV = v[first], nr[first], c[first], u[first], tint[first], inv.reshape(-1)[idx].astype("<i4"), [[9.] * 3] * len(first), []
         dat = dict(v=v, n=nr, c=c.astype("<f4"), uv=u, i=idx.reshape(-1), t=tint, e=np.array(EE + [[9.] * 3] * len(HV), "<f4"))
         if bones: W = WW + HW; dat["b"] = np.array([w[0] for w in W], "<i4"); dat["w"] = np.array([w[1] for w in W], "<f4")
         with open(f"{OUT}/{s.name}.bin", "wb") as fh:
@@ -243,17 +231,6 @@ class Model:
         ALL[s.name] = dict(tris=sum(len(q) for q in II), ink=sum(len(q) for q in HI), verts=len(v), size=[round(float(q), 3) for q in v.max(0) - v.min(0)])
         if not keep: [bpy.data.objects.remove(o, do_unlink=True) for o in s.parts]
         return s
-def far_copy(name, new, faces):
-    """A rough copy of a finished model, for when it is far away: fewer triangles, one colour each, smooth normals."""
-    import fast_simplification; from scipy.spatial import cKDTree
-    d = open(f"{OUT}/{name}.bin", "rb").read(); n = int(np.frombuffer(d[:4], "<i4")[0]); h = json.loads(d[4:4 + n]); p = 4 + n + (-n % 4); r = {}
-    for k, c in h.items(): r[k] = np.frombuffer(d[p:p + c * 4], "<i4" if k in "ib" else "<f4"); p += c * 4
-    v, c, u, idx = r["v"].reshape(-1, 3), r["c"].reshape(-1, 4), r["uv"].reshape(-1, 2), r["i"].reshape(-1, 3); w, inv = np.unique(np.round(v, 4), axis=0, return_inverse=True); t = inv.reshape(-1)[idx]; t = t[(t[:, 0] != t[:, 1]) & (t[:, 1] != t[:, 2]) & (t[:, 0] != t[:, 2])]; v2, t2 = fast_simplification.simplify(w.astype(np.float32), t.astype(np.int32), target_count=min(faces, len(t) - 1))
-    fn = np.cross(v2[t2[:, 2]] - v2[t2[:, 0]], v2[t2[:, 1]] - v2[t2[:, 0]]); vn = np.zeros_like(v2); [np.add.at(vn, t2[:, i], fn) for i in range(3)]; vn /= np.maximum(np.linalg.norm(vn, axis=1), 1e-9)[:, None]; _, q = cKDTree(v[idx].mean(1)).query(v2[t2].mean(1)); m = len(t2) * 3
-    dat = dict(v=v2[t2].reshape(-1, 3), n=vn[t2].reshape(-1, 3), c=np.repeat(c[idx[q]].mean(1), 3, 0), uv=np.repeat(u[idx[q]].mean(1), 3, 0), i=np.arange(m, dtype="<i4"), t=np.zeros((m, 2)), e=np.full((m, 3), 9.))
-    with open(f"{OUT}/{new}.bin", "wb") as fh:
-        j = json.dumps({k: int(a.size) for k, a in dat.items()}).encode(); fh.write(np.array([len(j)], "<i4").tobytes() + j + b" " * (-len(j) % 4)); [fh.write(np.ascontiguousarray(a).astype("<i4" if k == "i" else "<f4").tobytes()) for k, a in dat.items()]
-    ALL[new] = dict(tris=len(t2))
 def fib(n):
     i = np.arange(n) + .5; ph = np.arccos(1 - 2 * i / n); th = np.pi * (1 + 5 ** .5) * i; return np.stack([np.cos(th) * np.sin(ph), np.cos(ph), np.sin(th) * np.sin(ph)], 1)
 def report(): print(" ".join(f"{k}:{v['tris']}" for k, v in ALL.items()))

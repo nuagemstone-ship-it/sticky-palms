@@ -1,9 +1,9 @@
 """Big things that were built: the diving station, the wreck, the old city, the boat. Foot at y = 0. models/solids.json says what you can touch: boxes [x, y, z, w, h, d, yaw, tilt]."""
 from kit import *
-from nature import T
-from things import R, C, BR, ST, DK, CR, TL, RD
-SOL = {}
-STN, STN2, WD, WD2 = "#c9bd9c", "#a79f8a", "#8a5c3a", "#6b4428"
+from things import T, R, C, BR, ST, DK, CR, TL, RD
+SOL = {}; M_ = Model
+def Model(n, ink=.016): return M_(n, ink)
+STN, STN2, WD, WD2 = "#c9bd9c", "#a79f8a", "#b9825a", "#9a6844"
 flat = lambda p, n: n
 S = lambda o, c=STN, **k: paint(o, c, wear=.12, dirt=.3, var=.10, nf=flat, **k)
 moss = lambda c, k=.18: (lambda p, n, q: np.asarray(q) * (1 - .55 * max(0, n[1]) * (noise.noise(V(np.array(p) * 1.3)) > k)) + np.array([.10, .30, .22]) * .55 * max(0, n[1]) * (noise.noise(V(np.array(p) * 1.3)) > k))
@@ -54,11 +54,11 @@ def wreck():
         mid = (z0 + z1) / 2; boxes += [[0, dk, (z0 + mid - 1.2) / 2 + .5, 5.0, .12, mid - 1.2 - z0 - .8, 0, 0], [0, dk, (mid + .6 + z1) / 2 - .4, 5.0, .12, z1 - mid - .6 - .8, 0, 0]]
         for side in (-1, 1): M.add(S(loft([(side * (sec(z)[0] + .04), sec(z)[1] * .99 + .02, z) for z in np.linspace(z0 + .4, z1 - .4, 7)], (.13, .10), n=4, shape=[(1, -1), (1, 1), (-1, 1), (-1, -1)]), "#a8703f"))
         return M, boxes, pt
-    M, B, pt = hull_("wreck_front", -9., -.6, -1); M.add(S(loft([(0, .0, -8.2), (0, 1.8, -9.4), (0, 4.6, -10.6)], (.16, .28), n=4, shape=[(1, -1), (1, 1), (-1, 1), (-1, -1)]), WD2)); M.add(S(tube((0, 4.5, -9.8), (0, 6.3, -14.0), .17, .09, 8), "#a8703f")); M.add(S(tube((0, 2.5, -4.6), (.5, 9.5, -4.9), .24, .17, 10), "#a8703f", fn=moss(WD, .1))); M.add(S(tube((-2.6, 7.2, -4.9), (3.4, 7.6, -4.7), .11, .11, 7), "#a8703f")); [M.add(S(T(hull([(x, y + s_, z) for x, y in ((-.25, .35), (.25, .35), (0, .9), (0, -.6)) for s_, z in ((0, -.06), (0, .06))]), (0, 4.4 + .0, -11.0), (.5, 0, 0)), "#d9b75a", shine=.6))]; M.finish(ao=.5, ao_k=.45); SOL["wreck_front"] = B + [[0, 5.4, -11.9, .3, .3, 4.6, 0, 0], [.25, 6., -4.75, .42, 7., .42, 0, 0]]
+    M, B, pt = hull_("wreck_front", -9., -.6, -1); M.add(S(loft([(0, .0, -8.2), (0, 1.8, -9.4), (0, 4.6, -10.6)], (.16, .28), n=4, shape=[(1, -1), (1, 1), (-1, 1), (-1, -1)]), WD2)); M.add(S(tube((0, 4.5, -9.8), (0, 6.3, -14.0), .17, .09, 8), "#a8703f")); M.add(S(tube((0, 2.5, -4.6), (.5, 9.5, -4.9), .24, .17, 10), "#a8703f", fn=moss(WD, .1))); M.add(S(tube((-2.6, 7.2, -4.9), (3.4, 7.6, -4.7), .11, .11, 7), "#a8703f")); [M.add(S(T(hull([(x, y + s_, z) for x, y in ((-.25, .35), (.25, .35), (0, .9), (0, -.6)) for s_, z in ((0, -.06), (0, .06))]), (0, 4.4 + .0, -11.0), (.5, 0, 0)), "#d9b75a", shine=.6))]; M.finish(ao=.4, ao_k=.28); SOL["wreck_front"] = B + [[0, 5.4, -11.9, .3, .3, 4.6, 0, 0], [.25, 6., -4.75, .42, 7., .42, 0, 0]]
     M, B, pt = hull_("wreck_back", .6, 9., 1)
     M.add(S(T(box((4.9, 2.3, .14), bev=.02), (0, 3.7, 8.2)), WD)); [M.add(paint(T(box((.62, .72, .06), bev=.02), (x, 3.9, 8.29)), "#ffd98a", wear=0, glow=.55, shine=.6)) for x in (-1.45, 0, 1.45)]; [M.add(S(T(box((.78, .09, .10)), (x, y, 8.31)), "#d9b75a", shine=.5)) for x in (-1.45, 0, 1.45) for y in (3.5, 4.3)]
     [M.add(S(T(box((.14, 2.2, 3.2), bev=.02), (2.45 * s_, 3.7, 6.6)), WD2, fn=moss(WD2, .1))) for s_ in (-1, 1)]; [M.add(S(T(box((5.1, .10, .42), bev=.012), (0, 4.85, z)), WD, fn=moss(WD, 0.))) for z in np.arange(5.1, 8.4, .46)]; M.add(S(T(box((1.7, 2.2, .12), bev=.02), (-1.6, 3.65, 5.0)), WD)); M.add(S(T(box((1.7, 2.2, .12), bev=.02), (1.6, 3.65, 5.0)), WD)); M.add(S(tube((0, 2.5, 3.0), (-.6, 5.4, 3.2), .22, .19, 10), "#a8703f"))
-    M.finish(ao=.5, ao_k=.45); SOL["wreck_back"] = B + [[0, 3.7, 8.2, 4.9, 2.3, .2, 0, 0], [2.45, 3.7, 6.6, .2, 2.2, 3.2, 0, 0], [-2.45, 3.7, 6.6, .2, 2.2, 3.2, 0, 0], [0, 4.85, 6.7, 5.1, .14, 3.3, 0, 0], [1.6, 3.65, 5., 1.7, 2.2, .16, 0, 0], [-1.6, 3.65, 5., 1.7, 2.2, .16, 0, 0], [-.3, 3.9, 3.1, .42, 2.9, .42, 0, 0]]
+    M.finish(ao=.4, ao_k=.28); SOL["wreck_back"] = B + [[0, 3.7, 8.2, 4.9, 2.3, .2, 0, 0], [2.45, 3.7, 6.6, .2, 2.2, 3.2, 0, 0], [-2.45, 3.7, 6.6, .2, 2.2, 3.2, 0, 0], [0, 4.85, 6.7, 5.1, .14, 3.3, 0, 0], [1.6, 3.65, 5., 1.7, 2.2, .16, 0, 0], [-1.6, 3.65, 5., 1.7, 2.2, .16, 0, 0], [-.3, 3.9, 3.1, .42, 2.9, .42, 0, 0]]
     M = Model("barrel"); M.add(S(rings([R(.26, 0, 12), R(.32, .22, 12), R(.33, .42, 12), R(.32, .62, 12), R(.26, .84, 12)], cap_lo=True), WD)); [M.add(S(loft([(math.cos(t) * r, y, math.sin(t) * r) for t in np.arange(16) * .3927], (.012, .035), n=4, shape=[(1, -1), (1, 1), (-1, 1), (-1, -1)], closed=True), "#5a6b7a", shine=.4)) for r, y in ((.32, .20), (.32, .62))]; M.finish(ao=.2); SOL["barrel"] = [[0, .42, 0, .56, .84, .56, 0, 0]]
     M = Model("cannon"); M.add(S(T(rings([R(.13, -.75, 12), R(.15, -.70, 12), R(.12, -.60, 12), R(.15, .0, 12), R(.19, .55, 12), R(.20, .70, 12), R(.06, .78, 12), R(.08, .88, 12)], cap_lo=True), (0, .42, 0), (math.pi / 2, 0, 0)), "#4a5a68", shine=.5)); M.add(S(T(box((.42, .26, 1.0), bev=.03), (0, .20, .15)), WD)); [M.add(S(tube((.21 * s_, .13, z), (.30 * s_, .13, z), .14, .14, 10), WD2)) for s_ in (-1, 1) for z in (-.2, .5)]; M.finish(ao=.2); SOL["cannon"] = [[0, .3, .1, .5, .55, 1.5, 0, 0]]
 def station():
@@ -92,5 +92,5 @@ def station():
         if k == 0: [M.add(paint(T(ball(None, sub=1), b + g.normal(0, .55, 3), (0, 0, 0), (g.uniform(.10, .28),) * 3), ("#9ff0ff", "#ffb0f4", "#c8b0ff", "#fff0b0")[int(g.integers(4))], wear=0, glow=.85)) for _ in range(7)]; return
         for i in range(3 if k > 2 else 2): q = d * .9 + g.normal(0, .62, 3); q[1] = abs(q[1]) * .7 + .18; br(b, q, r * .68, L * g.uniform(.66, .86), k - 1)
     for a in np.arange(6) * 1.0472: M.add(paint(loft([(math.cos(a) * 2.6, -.3, math.sin(a) * 2.6), (math.cos(a) * 1.3, .3, math.sin(a) * 1.3), (math.cos(a) * .35, 1.6, math.sin(a) * .35)], [.10, .26, .42], n=8), "#4a48a0", wear=0))
-    br((0, .2, 0), (.05, 1, .02), .72, 3.6, 4); M.finish(ao=.3, ao_k=.2); SOL["lighttree"] = [[0, 2., 0, 1.2, 4., 1.2, 0, 0]]
+    br((0, .2, 0), (.05, 1, .02), .72, 3.6, 3); M.finish(ao=.3, ao_k=.2); SOL["lighttree"] = [[0, 2., 0, 1.2, 4., 1.2, 0, 0]]
 def all_places(): ruins(); wreck(); station(); json.dump(SOL, open(OUT + "/solids.json", "w"))
