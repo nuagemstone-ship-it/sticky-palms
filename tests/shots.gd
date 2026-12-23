@@ -518,3 +518,32 @@ func controls() -> void:
 	from(Vector3(0, 0.9, 15.0), Vector3(-3.0, 0.8, 8.0), 90)
 	await frames(6)
 	await snap("start_left")
+
+
+func organs() -> void:
+	main.yard.clear()
+	var x: float = -0.36
+	for id: String in ["organ_brain", "organ_heart", "organ_lung_l", "organ_lung_r", "organ_stomach"]:
+		var i: Item = Item.make(id)
+		main.yard.add_child(i)
+		i.freeze = true
+		i.global_position = Vector3(x, 0.10, 12.0)
+		x += 0.18
+	from(Vector3(0.0, 0.26, 12.62), Vector3(0.0, 0.09, 12.0), 46)
+	await frames(6)
+	await snap("organs")
+	for i: Item in Item.all.duplicate():
+		if i.id.begins_with("organ_"):
+			i.queue_free()
+	# a cut through the waist and one through the chest
+	var d: Dummy = Dummy.make(Transform3D(Basis(Vector3.UP, PI * 0.95), Vector3(0.0, 0.02, 12.0)), Dummy.STAND)
+	main.yard.add_child(d)
+	await frames(50)
+	var n: Vector3 = Vector3(0.35, 1.0, 0.0).normalized()
+	d.slice(Plane(n, n.dot(d.parts[1].global_position + Vector3(0, -0.02, 0))), [1])
+	await frames(26)
+	from(Vector3(0.25, 0.85, 13.0), Vector3(0.0, 0.22, 12.0), 50)
+	await frames(3)
+	await snap("half1")
+	await frames(60)
+	await snap("half2")
