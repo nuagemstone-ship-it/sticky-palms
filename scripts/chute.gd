@@ -116,7 +116,7 @@ func _took(o: Node3D) -> void:
 			_bag_t = 0.25
 			g.freeze = true
 		return
-	if not o is Loose or (o as Loose).in_hand:
+	if not o is Loose or (o as Loose).in_hand or o is Scroll:
 		return
 	var l: Loose = o
 	if l.id.begins_with("heart_"):      # nobody can buy a heart of the sea: out it hops again

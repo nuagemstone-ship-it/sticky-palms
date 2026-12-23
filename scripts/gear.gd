@@ -42,6 +42,10 @@ var hook_state: int = 0                  ## 0 loaded, 1 flying out, 2 stuck in r
 var hook_at: Vector3 = Vector3.ZERO
 var _hook_to: Vector3 = Vector3.ZERO
 var _hook_hit: bool = false
+var caught: Array[Loose] = []            ## speargun: the fish on the spear
+var _fly: Vector3 = Vector3.ZERO         # which way the spear is going, and how fast
+var _gone: float = 0.0                   # how far it went
+var _stuck: float = 0.0
 var _was: Vector3 = Vector3.INF
 
 
@@ -102,6 +106,15 @@ func _ready() -> void:
 			_rope.top_level = true
 			_rope.visible = false
 			add_child(_rope)
+		"spear":
+			_solid(Vector3(0.06, 0.12, 0.84), Vector3(0, 0.0, -0.24))
+			_tip = Models.node("spear")
+			add_child(_tip)
+			_rope = MeshLib.new().tube(Vector3.ZERO, Vector3(0, 0, -1), 0.0035, 0.0035, 4, MeshLib.matte(Color(0.94, 0.96, 0.98))).node()
+			_rope.top_level = true
+			_rope.visible = false
+			add_child(_rope)
+			_load()
 		"detector":
 			_solid(Vector3(0.07, 0.10, 0.60), Vector3(0, 0.0, -0.16))
 			_solid(Vector3(0.27, 0.05, 0.27), Vector3(0, -0.185, -0.66))
@@ -148,7 +161,10 @@ func leave() -> void:
 		paw.gear = null
 		paw = null
 	locked = false
-	_unhook()
+	if kind == "spear":
+		_load()
+	else:
+		_unhook()
 	_drill_off()
 
 
@@ -176,7 +192,7 @@ func hold(p: Paw, drawn: bool) -> void:
 		if from_back:
 			at = Transform3D(b, p.pos + Vector3.DOWN * 0.1)
 		Sfx.play("leather", p.pos, -1.0)
-	elif drawn or kind in ["hook", "drill", "detector", "scooter"]:
+	elif drawn or kind in ["hook", "drill", "detector", "scooter", "spear"]:
 		_goal = Transform3D.IDENTITY
 		_goal.origin = Vector3(0.0, 0.02, 0.0) if kind in ["hook", "drill"] else Vector3.ZERO
 		if kind == "scooter" and p.left:
@@ -236,6 +252,8 @@ func follow(dt: float) -> void:
 				_pour(dt)
 			elif kind == "hook":
 				_hook(dt)
+			elif kind == "spear":
+				_spear(dt)
 			elif kind == "drill":
 				_drill(dt)
 			elif kind == "detector":
@@ -245,7 +263,9 @@ func follow(dt: float) -> void:
 		BELT:
 			var b: Basis = Basis(Vector3.UP, player.yaw)
 			var tilt: Basis = Basis.from_euler(Vector3(0.10, PI, 1.2 if side == 0 else -1.2)) if kind == "pick" else Basis.from_euler(Vector3(-1.2, PI, 0))
-			if kind == "detector":
+			if kind == "spear":
+				tilt = Basis.from_euler(Vector3(-0.42, PI, 0))
+			elif kind == "detector":
 				tilt = Basis.from_euler(Vector3(-0.30, PI, 0))      # hangs back along your hip, out of the way
 			elif kind == "scooter":
 				tilt = Basis.from_euler(Vector3(-0.25, PI, 0))
@@ -262,6 +282,7 @@ func follow(dt: float) -> void:
 func _hang() -> Vector3:
 	match kind:
 		"detector": return Vector3(0, -0.06, 0.34)
+		"spear": return Vector3(-0.03 if side == 0 else 0.03, -0.02, 0.20)
 		"scooter": return Vector3(-0.40 if side == 0 else 0.02, -0.04, 0.36)
 	return Vector3.ZERO
 
@@ -279,7 +300,7 @@ func _process(dt: float) -> void:
 		if global_position.y < -110.0:   # fell out of the world: the lost-and-found chest still has it
 			freeze = true
 			global_position = Vector3(0, -108, 0)
-		if hook_state != 0:
+		if hook_state != 0 and kind == "hook":
 			_unhook()
 
 
@@ -395,6 +416,8 @@ func refresh() -> void:
 			var r: float = sqrt((i + 0.5) / show_n) * 0.36
 			p.position = Vector3(cos(a) * r * _size.x, level - 0.02 * (i % 3), sin(a) * r * _size.z)
 			p.mesh = Models.get_mesh("loot_" + order[maxi(0, order.size() - 1 - i % order.size())])
+			var big: Vector3 = p.mesh.get_aabb().size
+			p.scale = Vector3.ONE * minf(minf(1.0, _size.x / 0.34), _size.x * 0.62 / big[big.max_axis_index()])      # a big fish does not stick out for a metre
 
 
 ## The loose or held backpack whose opening is closest to p.
@@ -434,6 +457,8 @@ func dist(p: Vector3) -> float:
 			return minf(Vector3(l.x, l.y, l.z - clampf(l.z, -0.46, 0.12)).length(), Vector3(l.x, l.y - clampf(l.y, -0.25, 0.25), l.z + 0.45).length())
 		"drill", "hook":
 			return Vector3(l.x, l.y, l.z - clampf(l.z, -0.25, 0.04)).length()
+		"spear":
+			return Vector3(l.x, l.y, l.z - clampf(l.z, -0.55, 0.14)).length()
 		"detector":
 			return Vector3(l.x, l.y - clampf(-l.z * 0.28, 0.0, 0.18) * -1.0, l.z - clampf(l.z, -0.62, 0.22)).length()
 		"scooter":
@@ -461,6 +486,13 @@ func use_start() -> void:
 				hook_state = 1
 				Sfx.play("hook_fire", from, 0.0)
 				paw.buzz(0.8, 0.08)
+
+
+		"spear":
+			if not caught.is_empty() and hook_state == 0:      # a fish hangs on it: into the backpack
+				paw.stow(caught[-1])
+			elif hook_state == 0:
+				_shoot()
 
 
 func use_end() -> void:
@@ -493,6 +525,112 @@ func _hook(dt: float) -> void:
 		var look: Basis = Basis.looking_at(d.normalized(), Vector3.UP if absf(d.normalized().y) < 0.95 else Vector3.RIGHT)
 		_tip.global_transform = Transform3D(look, hook_at)
 		_rope.global_transform = Transform3D(look * Basis.from_scale(Vector3(1, 1, d.length())), muzzle)
+
+
+# --- the speargun ---------------------------------------------------------------
+
+const LOADED: Vector3 = Vector3(0, 0.052, -0.02)
+
+
+func _load() -> void:
+	hook_state = 0
+	for l: Loose in caught:
+		if is_instance_valid(l) and not l.is_queued_for_deletion() and not l.in_hand:
+			l.let_go(Vector3.ZERO)
+	caught.clear()
+	if _tip != null:
+		_tip.top_level = false
+		_tip.transform = Transform3D(Basis.IDENTITY, LOADED)
+		_rope.visible = false
+
+
+func _shoot() -> void:
+	var from: Transform3D = global_transform.orthonormalized()
+	hook_state = 1
+	_gone = 0.0
+	_fly = -from.basis.z * float(info["speed"]) + (player.velocity as Vector3) * 0.5
+	_tip.top_level = true
+	_tip.global_transform = from * Transform3D(Basis.IDENTITY, LOADED)
+	Sfx.play("spear_fire", from.origin, 0.0, 0.05)
+	paw.buzz(0.9, 0.08)
+	if player.in_water:
+		MeshLib.burst(get_parent(), from * Vector3(0, 0.05, -0.66), -from.basis.z, 6, Color(0.85, 0.99, 1.0), 0.016, 2.2, -0.8, 0.7)
+
+
+## Flies straight, takes the fish with it, and the line pulls it back.
+func _spear(dt: float) -> void:
+	for i: int in range(caught.size() - 1, -1, -1):      # somebody took it off, or it went into the backpack
+		if not is_instance_valid(caught[i]) or caught[i].is_queued_for_deletion() or caught[i].in_hand:
+			caught.remove_at(i)
+	var gun: Transform3D = global_transform.orthonormalized()
+	var home: Transform3D = gun * Transform3D(Basis.IDENTITY, LOADED)
+	if hook_state == 1:
+		var wet: bool = _tip.global_position.y < Game.world.water_level(_tip.global_position)
+		if not wet:
+			_fly.y -= 9.0 * dt
+		var a: Vector3 = _tip.global_transform * Vector3(0, 0, -0.62)
+		var b: Vector3 = a + _fly * dt + _fly.normalized() * 0.18
+		if _gone == 0.0:
+			a = home * Vector3(0, 0, -0.30)      # also what is right in front of the gun
+		var h: Dictionary = get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(a, b, 1))
+		if not h.is_empty():
+			b = h["position"]
+		for k: int in int(info["most"]) - caught.size():
+			var f: Array = Game.world.shoals.hit(a, b)
+			if f.is_empty():
+				break
+			_got(f)
+		_tip.global_basis = Basis.looking_at(_fly.normalized(), Vector3.UP if absf(_fly.normalized().y) < 0.95 else Vector3.RIGHT)
+		_tip.global_position += _fly * dt
+		_gone += _fly.length() * dt
+		if not h.is_empty():
+			_tip.global_position = (h["position"] as Vector3) + _tip.global_basis.z * 0.74
+			_stuck = 0.22
+			hook_state = 2
+			Sfx.play("hook_hit", h["position"], -8.0, 0.1, 1.5)
+			MeshLib.burst(get_parent(), h["position"], h["normal"], 5, Color(0.70, 0.64, 0.58), 0.020, 1.8, 4.0, 0.6)
+		elif caught.size() >= int(info["most"]) or _gone > float(info["reach"]):
+			_stuck = 0.10
+			hook_state = 2
+	elif hook_state == 2:
+		_stuck -= dt
+		if _stuck <= 0.0:
+			hook_state = 3
+			Sfx.play("hook_back", global_position, -10.0, 0.05, 1.3)
+	elif hook_state == 3:
+		var heavy: bool = not caught.is_empty() and float(Shoals.KINDS[caught[0].id]["size"]) > 0.6
+		var to: Vector3 = home.origin - _tip.global_position
+		_tip.global_position += to.limit_length((9.0 if heavy else 17.0) * (float(info["speed"]) / 30.0) * dt)
+		_tip.global_basis = _tip.global_basis.orthonormalized().slerp(home.basis, 1.0 - exp(-(3.0 if to.length() > 1.5 else 16.0) * dt)).orthonormalized()
+		_tick -= dt
+		if _tick <= 0.0:
+			_tick = 0.09
+			paw.buzz(0.45 if heavy else 0.16, 0.05)
+		if to.length() < 0.10:
+			hook_state = 0
+			_tip.top_level = false
+			_tip.transform = Transform3D(Basis.IDENTITY, LOADED)
+			Sfx.play("clack", home.origin, -4.0, 0.05, 1.2)
+			paw.buzz(0.5, 0.05)
+	_rope.visible = hook_state != 0
+	if _rope.visible:
+		var from: Vector3 = gun * Vector3(0, 0.040, -0.62)
+		var d: Vector3 = _tip.global_position - from
+		if d.length() > 0.02:
+			_rope.global_transform = Transform3D(Basis.looking_at(d.normalized(), Vector3.UP if absf(d.normalized().y) < 0.95 else Vector3.RIGHT) * Basis.from_scale(Vector3(1, 1, d.length())), from)
+	for i: int in caught.size():
+		var l: Loose = caught[i]
+		var wriggle: float = 0.22 * sin(Time.get_ticks_msec() * 0.022 + i) * (1.0 if hook_state != 0 else 0.25)
+		l.global_transform = Transform3D(_tip.global_basis.orthonormalized() * Basis(Vector3.UP, PI * 0.5 + wriggle), _tip.global_transform * Vector3(0, 0, -0.60 + 0.16 * i))
+
+
+func _got(f: Array) -> void:
+	var s: Shoals.Shoal = f[0]
+	var l: Loose = Game.world.shoals.catch_fish(s, f[1])
+	caught.append(l)
+	Sfx.play("spear_hit", f[2], 2.0, 0.05, 0.75 if float(s.info["size"]) > 0.6 else 1.0)
+	MeshLib.burst(get_parent(), f[2], Vector3.UP, 10, Color(0.85, 0.99, 1.0), 0.030, 1.8, -1.2, 0.9)
+	paw.buzz(1.0, 0.14)
 
 
 func _unhook() -> void:
@@ -530,15 +668,19 @@ func _drill(dt: float) -> void:
 				paw.buzz(0.25, 0.09)
 
 
-## Beeps, blinks and buzzes faster the closer it gets to something buried.
+## Beeps, blinks and buzzes faster the closer it gets to a scroll in a rock, or to your red X.
 func _detect(dt: float) -> void:
 	var tip: Vector3 = global_transform * Vector3(0, -0.18, -0.66)
 	var reach: float = float(info["reach"])
 	var best: float = reach
 	for n: Node in get_tree().get_nodes_in_group("digs"):
 		var d: Dig = n
-		if d.buried:
+		if d.buried and d.marked:
 			best = minf(best, d.global_position.distance_to(tip))
+	for n: Node in get_tree().get_nodes_in_group("scrollrocks"):
+		var r: ScrollRock = n
+		if not r.broken:
+			best = minf(best, r.global_position.distance_to(tip))
 	signal_ = 1.0 - best / reach
 	_tick -= dt
 	_lamp.visible = _tick > 0.0 and _fuse_t > 0.0

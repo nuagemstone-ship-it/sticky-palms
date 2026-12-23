@@ -24,7 +24,7 @@ func _ready() -> void:
 	add_child(Models.node("shop_counter"))
 	Boards.solid(self, Vector3(2.5, 1.5, 0.10), Vector3(0, 0.75, -0.03))
 	Boards.solid(self, Vector3(2.5, 0.24, 0.44), Vector3(0, 0.08, 0.29))
-	var title: Label3D = MeshLib.text("MOLE SHOP", 0.13, Color(1, 0.84, 0.42))
+	var title: Label3D = MeshLib.text("DIVE SHOP", 0.13, Color(1, 0.84, 0.42))
 	title.position = Vector3(0, 1.315, 0.060)
 	add_child(title)
 	for i: int in Game.SHOP.size():

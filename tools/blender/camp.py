@@ -1,39 +1,10 @@
-"""The moles and everything that stands in camp."""
+"""Everything that stands in camp."""
 from kit import *
 from nature import IRON, WOOD, DARK, BRASS, P, R7
 from gear import OCT
 T = lambda o, *a, **k: put(o, xf(*a, **k))
 def ringz(R):   # stacked rings along z: list of (z, x radius, y radius, y centre)
     return rings([[(math.cos(t) * rx, math.sin(t) * ry + cy, z) for t in np.arange(8) * math.pi / 4 + math.pi / 8] for z, rx, ry, cy in R], cap_lo=True)
-def mole(name, coat, belly, wear_, hat, build_hat, fat=1.):
-    FUR = dict(top=mix(coat, "#ffffff", .22), low=mix(coat, "#000000", .35), wear=.25, dirt=.4, var=.05); BEL = dict(top=mix(belly, "#ffffff", .3), low=mix(belly, "#000000", .22), wear=.2, var=.04); PNK = dict(top="#ffc4c6", low="#e8808c", wear=.2, var=.03); CL = dict(top=mix(wear_, "#ffffff", .28), low=mix(wear_, "#000000", .4), wear=.35, var=.05)
-    M = Model(f"mole_{name}_body", ink=.013); q = lambda r, y, z=0.: R7(r * fat, y, 0, z, 9, .35)
-    M.add(paint(rings([q(.23, .03), q(.335, .13, .01), q(.375, .34, .02), q(.325, .58, .01), q(.215, .78)]), coat, **FUR)); M.add(paint(rings([q(.245, .02), q(.352, .13, .01), q(.392, .34, .02), q(.384, .40, .02)], cap_hi=False), wear_, **CL))   # dungarees
-    M.add(paint(T(chunk((.225 * fat, .24, .10), seed=2, n=14), (0, .56, .275 * fat), (-.22, 0, 0)), belly, **BEL)); M.add(paint(bevel(T(box((.34 * fat, .25, .05), bev=.03), (0, .475, .355 * fat), (-.16, 0, 0)), 0), wear_, **CL)); M.add(paint(T(box((.17, .10, .03), bev=.012), (0, .47, .392 * fat), (-.16, 0, 0)), mix(wear_, "#000000", .18), **CL))
-    for s in (-1, 1):
-        M.add(paint(loft([(s * .15 * fat, .585, .335 * fat), (s * .185 * fat, .72, .20 * fat), (s * .17 * fat, .76, .0), (s * .15 * fat, .62, -.235 * fat), (s * .13 * fat, .42, -.325 * fat)], [(.034, .014)] * 5, shape=[(-1, -1), (-1, 1), (1, 1), (1, -1)], up=(0, 0, 1)), wear_, **CL, ink=.008)); M.add(paint(T(tube((0, 0, 0), (0, 0, .022), .026, .022, 6), (s * .148 * fat, .575, .358 * fat)), *BRASS[:1], top=BRASS[1], shine=1., wear=.4, ink=.005))
-        M.add(paint(T(chunk((.135, .075, .20), seed=6, n=13, flat=.5), (s * .175, .055, .135)), "#ff9fa6", **PNK)); [M.add(paint(T(chunk((.030, .026, .036), seed=i, n=8), (s * .175 + (i - 1) * .072, .045, .325)), "#f6e6c4", top="#fffaf0", low="#cbb088", wear=.2, ink=.006)) for i in range(3)]
-    M.add(paint(rings([[(math.cos(t) * r, math.sin(t) * r + y, z) for t in np.arange(6) * math.pi / 3] for r, y, z in ((.050, .14, -.30), (.040, .15, -.42), (.020, .20, -.52))], cap_lo=True), "#ff9fa6", **PNK)); M.finish(ao=.2, ao_k=.5)
-    M = Model(f"mole_{name}_head", ink=.012); h = lambda r, y, z=0.: R7(r, y, 0, z, 9, .35)
-    M.add(paint(rings([h(.17, -.14), h(.275, -.02, .01), h(.300, .13, .01), h(.245, .29), h(.12, .37)]), coat, **FUR)); M.add(paint(ringz([(.10, .20, .17, .06), (.26, .175, .135, .045), (.37, .115, .090, .055), (.43, .070, .055, .070)]), belly, **BEL)); M.add(paint(T(chunk((.082, .064, .058), seed=5, n=13), (0, .095, .445)), "#ff8a96", top="#ffd0d4", low="#d85a6c", wear=.3, shine=.7))
-    for s in (-1, 1):
-        M.add(paint(T(chunk((.075, .070, .060), seed=8, n=11), (s * .115, .02, .300)), mix(belly, "#ffffff", .12), **BEL)); M.add(paint(T(chunk((.064, .085, .036), seed=3, n=11), (s * .275, .20, -.02), (0, s * .5, -s * .35)), coat, **FUR)); M.add(paint(T(chunk((.036, .052, .020), seed=4, n=9), (s * .290, .205, .012), (0, s * .5, -s * .35)), "#ff9fa6", **PNK, ink=.004))
-        M.add(paint(T(box((.052, .066, .022), bev=.008), (s * .029, -.050, .345)), "#fffaf0", top="#ffffff", low="#d8ccb0", wear=.2, ink=.006)); M.add(paint(T(box((.105, .030, .034), bev=.008), (s * .118, .262, .262), (-.25, s * .30, -s * .16)), mix(coat, "#000000", .55), wear=.3, ink=.005))
-        for w in range(2): M.add(paint(T(box((.15, .010, .010)), (s * .215, .055 - .038 * w, .305), (0, s * .45, s * (.14 - .28 * w))), "#fff4dc", ink=0, wear=0))
-    build_hat(M, hat, dict(top=mix(hat, "#ffffff", .35), low=mix(hat, "#000000", .35), wear=.4, var=.04), h); M.finish(ao=.14, ao_k=.5)
-    for s, tag in ((-1, "r"), (1, "l")):   # arms hang down from the shoulder
-        M = Model(f"mole_{name}_arm_{tag}", ink=.011); M.add(paint(loft([(0, .03, 0), (s * .035, -.10, .02), (s * .055, -.25, .055)], [(.085, .085), (.098, .092), (.074, .070)], shape=OCT, up=(0, 0, 1)), coat, **FUR)); M.add(paint(loft([(s * .046, -.195, .040), (s * .056, -.255, .058)], [(.092, .086), (.088, .082)], shape=OCT, up=(0, 0, 1)), wear_, **CL)); M.add(paint(T(chunk((.108, .092, .060), seed=9, n=14), (s * .062, -.325, .075)), "#ff9fa6", **PNK))
-        for i in range(3): a = (i - 1) * .34; b = V((s * .062 + (i - 1) * .060, -.385 + .012 * abs(i - 1), .082)); M.add(paint(loft([tuple(b + V((0, .02, 0))), tuple(b + V((math.sin(a) * .05, -.055, .018))), tuple(b + V((math.sin(a) * .08, -.100, .036)))], [(.030, .024), (.024, .019), (.007, .006)], n=5, up=(0, 0, 1)), "#f6e6c4", top="#fffaf0", low="#cbb088", wear=.25, ink=.006))
-        M.finish(ao=.1, ao_k=.45)
-def hats():
-    def miner(M, c, k, h):
-        M.add(paint(rings([h(.345, .215), h(.350, .250), h(.300, .275), h(.285, .37, -.01), h(.215, .47, -.02), h(.09, .505, -.02)], cap_lo=True), c, **k, shine=.5)); M.add(paint(T(box((.055, .05, .56), bev=.014), (0, .475, -.02), (.02, 0, 0)), c, **k, shine=.5)); M.add(paint(T(tube((0, 0, 0), (0, 0, .085), .086, .078, 8, .010), (0, .375, .245)), IRON[0], top=IRON[1], shine=.9, wear=.5)); M.add(paint(T(tube((0, 0, 0), (0, 0, .018), .064, .050, 8), (0, .375, .328)), "#fff2b0", top="#fff8d0", glow=1.5, ink=0, wear=0, dirt=0))
-    def beanie(M, c, k, h):
-        M.add(paint(rings([h(.300, .205), h(.322, .225), h(.322, .285), h(.300, .305)], cap_lo=True), mix(c, "#ffffff", .3), top="#ffffff", low=c, wear=.3)); M.add(paint(rings([h(.290, .295), h(.275, .40, -.01), h(.180, .50, -.03), h(.05, .53, -.04)], cap_lo=True), c, **k)); M.add(paint(T(chunk((.085, .080, .085), seed=7, n=13), (0, .585, -.045)), "#ffffff", top="#ffffff", low=mix(c, "#ffffff", .5), wear=.2))
-    def straw(M, c, k, h):
-        M.add(paint(rings([h(.47, .215), h(.485, .240), h(.300, .290), h(.245, .43, -.01), h(.13, .475, -.01)], cap_lo=True), "#e2b85c", top="#ffe6a0", low="#a07a30", wear=.4)); M.add(paint(rings([h(.300, .282), h(.300, .330), h(.280, .345)], cap_lo=True), c, **k)); q = lambda r, y: R7(r, y, .21, .20, 7); M.add(paint(rings([q(.022, .30), q(.018, .39)]), "#fff4dc", ink=.005)); M.add(paint(rings([q(.075, .385), q(.082, .405), q(.045, .455), q(.015, .465)], cap_lo=True), "#e8503c", top="#ff9a80", wear=.3, ink=.007))
-    mole("rubble", "#7c5238", "#e8c49a", "#3f78a8", "#f5b52a", miner); mole("pip", "#a67c58", "#f6dcb4", "#d8583c", "#4aa0dc", beanie, .92); mole("moss", "#626a62", "#d8d8c4", "#6f9a44", "#7ab648", straw, 1.10)
-    M = Model("mole_eye", ink=.005); M.add(paint(ball(xf((0, 0, 0), scale=(.044, .058, .030)), 8, 6), "#17101a", top="#2c2230", shine=1., wear=0)); M.add(paint(ball(xf((.013, .022, .023), scale=(.015, .016, .009)), 6, 4), "#ffffff", glow=1., ink=0, wear=0)); M.finish(ao=.01, ao_k=0)
 SLATE = ("#2b3444", "#46546c", "#1b2130")
 def boardm(name, w, h, title, roof=False, panel=WOOD, frame=DARK, low=.14):
     """A board you read: front at z = 0.03, feet on the ground."""
@@ -90,9 +61,6 @@ def camp_things():
     P(M, box((1.02, .055, .64), xf((0, .455, 0)), bev=.014), BRASS, shine=1.); P(M, box((.17, .18, .06), xf((0, .43, .32)), bev=.018), BRASS, shine=1.); M.finish(ao=.15)
     M = Model("reset_stand", ink=.012); P(M, tube((0, -.05, 0), (0, .40, 0), .20, .155, 8, .02), ("#5a5668", "#9a96b0", "#343040")); o = tube((0, .38, 0), (0, .47, 0), .235, .235, 12, .012); M.add(paint(o, "#ffc62e", top="#ffe27a", low="#a87a12", wear=.3, fn=lambda p, nn, c: hexc("#1e1a24") if nn[1] < .5 and int((math.atan2(p[2], p[0]) + math.pi) / (math.pi / 6) + .01) % 2 else c)); M.finish(ao=.12)
     M = Model("big_button", ink=.010); P(M, rings([rg(.150, 0, 12), rg(.158, .03, 12), rg(.150, .075, 12), rg(.10, .105, 12), rg(.04, .112, 12)], cap_lo=True), ("#e8342c", "#ff8a78", "#8c1614"), shine=.8, glow=.10); M.finish(ao=.05, ao_k=.2)
-    M = Model("statue", ink=.012); GO = ("#ffbf2e", "#fff0a0", "#b06a10"); P(M, box((.62, .20, .52), xf((0, .10, 0)), bev=.03), ("#6a5a78", "#a490b4", "#3a2e48")); P(M, box((.48, .12, .40), xf((0, .25, 0)), bev=.025), ("#7a688a", "#b4a0c4", "#3a2e48")); q = lambda r, y, z=0.: R7(r, y, 0, z, 8); K = dict(shine=1., glow=.12, wear=.45); P(M, rings([q(.12, .30), q(.185, .38), q(.200, .52), q(.165, .66), q(.10, .74)], cap_lo=True), GO, **K); P(M, rings([q(.09, .70), q(.155, .78), q(.160, .88), q(.10, .98)], cap_lo=True), GO, **K); P(M, ringz([(.06, .10, .085, .84), (.18, .070, .055, .835), (.24, .034, .030, .845)]), GO, **K)
-    for s in (-1, 1): P(M, loft([(s * .16, .66, .02), (s * .25, .60, .10), (s * .20, .74, .22)], [(.050, .050), (.045, .045), (.055, .040)], n=6), GO, **K); P(M, chunk((.075, .040, .11), xf((s * .09, .335, .10)), seed=2, n=10), GO, **K); M.add(paint(ball(xf((s * .062, .895, .135), scale=(.022, .028, .016)), 6, 4), "#2a1420", ink=0, shine=1.))
-    P(M, tube((-.24, .74, .26), (.24, .80, .26), .020, .020, 6), GO, **K); P(M, rings([q(.20, .93), q(.205, .95), q(.16, .965), q(.13, 1.04), q(.05, 1.07)], cap_lo=True), GO, **K); M.finish(ao=.1, ao_k=.4)
 RG_ = lambda n, r, h, prof: [[(math.cos(t) * r * q, y * h, math.sin(t) * r * q) for t in np.arange(n) * 2 * math.pi / n] for q, y in prof]
 def shop_things():
     boardm("shop_panel", 2.30, 1.02, 1.05, roof=True, panel=SLATE); boardm("board_help", 1.84, 1.10, 1.20); boardm("board_ores", 2.22, .94, .80); boardm("board_tune", 2.02, .66, 1.30)
@@ -102,4 +70,4 @@ def shop_things():
     M = Model("tab", ink=.006); P(M, box((.50, .112, .040), xf((0, 0, .020)), bev=.014), ("#ffffff", "#ffffff", "#c8c8d0"), wear=.1, var=.02); M.finish(ao=.02, ao_k=.1)
     M = Model("card", ink=.007); P(M, box((.50, .74, .030), xf((0, 0, .015)), bev=.018), ("#4a5a78", "#6c80a4", "#36435c"), wear=.2, var=.04); P(M, box((.44, .33, .010), xf((0, .165, .032)), bev=.012), ("#222a3a", "#2c3648", "#1a202e"), wear=.1, ink=0); M.finish(ao=.03, ao_k=.2)
     M = Model("key", ink=.006); P(M, box((1., 1., 1.), xf((0, 0, .5)), bev=.0), ("#ffffff", "#ffffff", "#d0d0d8"), wear=.1, var=0); M.finish(ao=.01, ao_k=0)
-def all_camp(): hats(); signs(); camp_things(); shop_things()
+def all_camp(): signs(); camp_things(); shop_things()

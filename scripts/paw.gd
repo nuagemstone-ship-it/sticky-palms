@@ -286,7 +286,7 @@ func handle_items(dt: float) -> void:
 	if grip_edge and held == null and gear == null and state != GRAB:
 		_pick_up()
 	if trigger_edge:
-		if gear != null and gear.kind in ["boom", "hook", "drill", "detector", "scooter"]:
+		if gear != null and gear.kind in ["boom", "hook", "drill", "detector", "scooter", "spear"]:
 			gear.use_start()
 		elif gear == null or gear.kind != "bag":
 			_pocket()
@@ -357,7 +357,7 @@ func _let_go_of_stone() -> void:
 	var into: Gear = Gear.bag_near(get_tree(), held.global_position, 0.26, self)
 	if into == null and _behind and Game.worn != null:   # dropped over your shoulder
 		into = Game.worn
-	if into != null and world_vel.length() < 3.5 and into.put_in(held.id, held.count) == 0:
+	if into != null and not held is Scroll and world_vel.length() < 3.5 and into.put_in(held.id, held.count) == 0:
 		held.collect()
 		Sfx.play("pocket", pos, -2.0)
 		buzz(0.5, 0.05)
@@ -371,6 +371,15 @@ func _pocket() -> void:
 	var it: Loose = held if held != null else Loose.nearest(get_tree(), palm(), 0.38)
 	if it == null or (it != held and it.in_hand):
 		return
+	stow(it)
+
+
+## Puts a loose thing into your backpack, wherever that is.
+func stow(it: Loose) -> void:
+	if it is Scroll:      # a scroll is read, not packed
+		if it != held:
+			(it as Scroll).read_quickly()
+		return
 	_sign_t = -0.6
 	var into: Gear = Game.worn
 	if into == null and other != null and other.gear != null and other.gear.kind == "bag":
@@ -382,7 +391,8 @@ func _pocket() -> void:
 		Sfx.play("no", pos, -4.0)
 		buzz(0.8, 0.12)
 	elif into.put_in(it.id, it.count) == 0:
-		held = null
+		if held == it:
+			held = null
 		Game.pick_up(it)
 		it.collect()
 		Sfx.play("pocket", pos, -2.0)
@@ -485,7 +495,7 @@ func _fingers(dt: float) -> void:
 		want = [0.80, 0.62, 0.0]   # pointer meets thumb, the other stays up
 	if gear != null or held != null:
 		var k: float = 0.86 if gear != null and gear.kind != "boom" else 0.52
-		want = [0.6, maxf(0.30 + 0.6 * t if gear != null and gear.kind in ["hook", "drill", "scooter"] else k, t * 0.95), k]
+		want = [0.6, maxf(0.30 + 0.6 * t if gear != null and gear.kind in ["hook", "drill", "scooter", "spear"] else k, t * 0.95), k]
 	elif state == GRAB:
 		want = [0.25, 0.5, 0.5]
 	elif state == TOUCH:

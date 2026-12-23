@@ -40,7 +40,7 @@ func _ready() -> void:
 	add_child(mi)
 	var cs: CollisionShape3D = CollisionShape3D.new()
 	var s: BoxShape3D = BoxShape3D.new()   # flat sides, so it lies still
-	s.size = (mi.mesh.get_aabb().size * 0.80).max(Vector3.ONE * 0.06)
+	s.size = (mi.mesh.get_aabb().size * 0.80).max(Vector3.ONE * 0.06).min(Vector3.ONE * 0.45)
 	cs.shape = s
 	cs.position = mi.mesh.get_aabb().get_center()
 	add_child(cs)

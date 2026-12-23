@@ -7,7 +7,7 @@ var main: Node3D
 var pl: Player
 var w: World
 var fails: int = 0
-const PARTS: Array[String] = ["start", "land", "slopes", "climb", "swim", "scooter", "ways", "dig", "shelf", "mine", "clam", "chest", "hearts", "gate", "saves", "economy", "gadgets", "lava", "reach", "drops", "hands", "restart"]
+const PARTS: Array[String] = ["start", "land", "slopes", "climb", "swim", "scooter", "ways", "scroll", "dig", "shelf", "mine", "trade", "spear", "wall", "clam", "chest", "hearts", "gate", "saves", "economy", "gadgets", "lava", "reach", "drops", "hands", "restart"]
 
 
 func ok(n: String, good: bool, info: String = "") -> void:
@@ -241,12 +241,26 @@ func start() -> void:
 	await tick(90)
 	ok("you start on the beach of Home Cove", w.zone_at(pl.head_pos()) == "cove" and pl.on_ground and not pl.in_water, "at %s" % pl.head_pos())
 	ok("with a backpack, a pickaxe and a metal detector", Game.worn != null and Game.worn.slots() == 40 and gears("pick").size() == 1 and gears("detector").size() == 1 and pl.belt(0) != null and pl.belt(1) != null)
-	ok("the first hunt is on and its X is in the Coral Gardens", w.hunt.now()["kind"] == "dig" and w.hunt.digs[int(Game.story["dig"])].marked and w.hunt._goal != Vector3.INF, "%.0f m away" % w.hunt._goal.distance_to(pl.head_pos()))
+	ok("the first hunt is a scroll in a rock, right by the camp", w.hunt.now()["kind"] == "scroll" and w.hunt._goal.distance_to(pl.head_pos()) < 12.0, "%.0f m away" % w.hunt._goal.distance_to(pl.head_pos()))
+	ok("without a scroll nobody sees a treasure", not w.hunt.digs.any(func(d: Dig) -> bool: return d.marked or d._mound.visible), "%d places, %d rocks with a scroll" % [w.hunt.digs.size(), w.hunt.rocks.size()])
+	var bad: PackedStringArray = PackedStringArray()
+	for n: Node in main.find_children("*", "", true, false):
+		var s: String = (str((n.get_script() as Script).get_global_name()) if n.get_script() != null else "") + " " + n.name + " " + ((n as Label3D).text if n is Label3D else "") + " " + ((n as MeshInstance3D).mesh.resource_path if n is MeshInstance3D and (n as MeshInstance3D).mesh != null else "")
+		for q: String in ["mole", "npc", "rubble", "pip"]:
+			if q in s.to_lower().replace("pipe", ""):
+				bad.append(s)
+	for g: Dictionary in Game.GOODS.values():
+		if "mole" in str(g).to_lower():
+			bad.append(str(g))
+	ok("no moles and no people anywhere", bad.is_empty(), ", ".join(bad))
 	var fish: int = 0
-	for n: Node in main.find_children("*", "MeshInstance3D", true, false) + main.find_children("*", "MultiMeshInstance3D", true, false):
-		var m: Mesh = (n as MeshInstance3D).mesh if n is MeshInstance3D else (n as MultiMeshInstance3D).multimesh.mesh
-		fish += int(m != null and ("fish" in m.resource_path.replace("starfish", "") or "turtle" in m.resource_path))
-	ok("there are no fish", fish == 0)
+	var kinds: Dictionary = {}
+	var dry: int = 0
+	for s: Shoals.Shoal in w.shoals.all:
+		fish += s.left
+		kinds[s.kind] = true
+		dry += int(s.node.global_position.y > w.water_level(s.node.global_position) - 0.5)
+	ok("the sea is full of fish, of every kind", fish > 400 and kinds.size() == Game.FISH.size() and dry == 0, "%d fish in %d shoals, %d kinds" % [fish, w.shoals.all.size(), kinds.size()])
 	for q: Array in [[Vector3(0, -6, 0), 0.0], [Vector3(-42, -16, 70), -13.5], [Vector3(45, -23, 65), -21.5], [Vector3(8, -30, -78), 0.0]]:
 		ok("water stands at %.1f m" % float(q[1]), absf(w.water_level(q[0]) - float(q[1])) < 0.01, "at %s: %s" % [q[0], w.water_level(q[0])])
 	for p: Vector3 in [Vector3(-34, -36, 94), Vector3(10, -50, 91), Vector3(0, 3, 60)]:
@@ -542,8 +556,212 @@ func newest(what: String = "") -> Loose:
 	return null
 
 
+func scroll() -> void:
+	var pick: Gear = gears("pick")[0]
+	pick.hold(pl.paws[1], true)
+	var r: ScrollRock = w.hunt.rocks[-1]
+	var n: int = await _swing_down(r, 12)
+	ok("the stone pickaxe breaks the rock", r.broken and n <= 8, "%d hits" % n)
+	pick.to_belt(1)
+	await tick(int(1.6 / DT))
+	var s: Loose = newest("scroll")
+	ok("a scroll comes out", s is Scroll and s.global_position.distance_to(r.global_position) < 2.5)
+	ok("the arrow points at it", w.hunt._goal.distance_to(s.global_position) < 1.0)
+	await grab(s)
+	ok("in your hand it opens as a map", pl.paws[1].held == s and (s as Scroll)._map != null and (Game.story["maps"] as Array).size() == 1)
+	ok("the hunt pays and wants you to dig", int(Game.story["hunt"]) == 1 and Game.coins >= 40)
+	var d: Dig = w.hunt.digs[(s as Scroll).spot]
+	ok("now there is a red X in the Coral Gardens, and only one", d.marked and d.zone == "reef" and w.hunt.digs.filter(func(q: Dig) -> bool: return q.marked).size() == 1)
+	await tick(int(0.6 / DT))
+	ok("the arrow points at the X", w.hunt._goal.distance_to(d.global_position) < 0.1, "%.0f m" % d.global_position.distance_to(pl.head_pos()))
+	grip(1, false)
+	await tick(int(1.5 / DT))
+	ok("letting go puts the map away", not is_instance_valid(s) or s.is_queued_for_deletion())
+
+
+## Takes a loose thing into the right hand.
+func grab(l: Loose) -> void:
+	for k: int in 6:
+		if pl.paws[1].held == l:
+			return
+		grip(1, false)
+		await be_at(l.global_position + Vector3(0, 0.6, 0.15), 2)
+		pl.paws[1].ctrl.global_position = l.global_position + Vector3(0.0, 0.04, 0.0)
+		await tick(12)
+		grip(1, true)
+		await tick(4)
+
+
+func trade() -> void:
+	Game.story["hunt"] = 6
+	Game.story["ask"] = {}
+	Game.story["maps"] = []
+	for q: Dig in w.hunt.digs:
+		q.mark(false)
+	var st: OldStone = w.hunt.stone
+	Game.done()
+	ok("the old stone asks for one kind of ore", st.ask()["id"] == "amber" and int(st.ask()["n"]) == 3 and "amber" in st._text.text)
+	await be_at(st.global_transform * Vector3(0, 1.2, 1.5), 20)
+	var no: Loose = Loose.make("copper")
+	w.add_child(no)
+	no.global_position = st.global_transform * (OldStone.BOWL + Vector3(0, 0.35, 0))
+	await tick(int(1.4 / DT))
+	ok("it does not want anything else", is_instance_valid(no) and int(st.ask()["have"]) == 0 and Vector2((st.global_transform.affine_inverse() * no.global_position - OldStone.BOWL).x, (st.global_transform.affine_inverse() * no.global_position - OldStone.BOWL).z).length() > 0.3)
+	no.queue_free()
+	for id: String in ["amber", "amber_s", "amber_b"]:
+		var l: Loose = Loose.make(id)
+		w.add_child(l)
+		l.global_position = st.global_transform * (OldStone.BOWL + Vector3(0, 0.35, 0))
+		await tick(int(0.8 / DT))
+	await tick(int(1.6 / DT))
+	var s: Loose = newest("scroll")
+	ok("three pieces of amber buy a treasure scroll", s is Scroll and (s as Scroll).tier == 1 and int(Game.story["hunt"]) == 7, "next it wants %s" % [st.ask()])
+	ok("the next hunt tells you to dig in the Seagrass Meadow", w.hunt.now()["kind"] == "dig" and w.hunt.now()["zone"] == "meadow")
+	s.queue_free()
+	await tick(int(2.5 / DT))
+	s = newest("scroll")
+	ok("a scroll you lost before reading it comes again", s is Scroll)
+	await grab(s)
+	ok("and its X is in the meadow", (s as Scroll).spot >= 0 and w.hunt.digs[(s as Scroll).spot].zone == "meadow" and int(Game.story["owed"]) == 0)
+	grip(1, false)
+	await tick(int(1.2 / DT))
+	var keep: Array = gears("pick")
+	var good: Gear = Gear.make("pick4")
+	good.player = pl
+	w.add_child(good)
+	good.global_position = pl.spawn + Vector3(2, 0.5, 0)
+	var asked: Dictionary = {}
+	for k: int in 40:
+		Game.story["ask"] = OldStone.new_ask()
+		asked[Game.story["ask"]["id"]] = true
+	ok("with the best pickaxe it wants the rarest ores", asked.has("moon") and not asked.has("copper"), "%s of %d pickaxes" % [asked.keys(), keep.size() + 1])
+	good.queue_free()
+	await tick(2)
+
+
+## Points the gun in the right hand at p.
+func aim_at(p: Vector3) -> void:
+	var c: XRController3D = pl.paws[1].ctrl
+	for k: int in 3:
+		c.global_position = pl.head_pos() + (p - pl.head_pos()).normalized() * 0.35 + Vector3(0, -0.12, 0)
+		c.global_basis = Basis.looking_at((p - c.global_transform * Vector3(0, 0.05, 0)).normalized(), Vector3.UP)
+
+
+func fire() -> void:
+	pl.paws[1].trigger = true
+	pl.paws[1].trigger_edge = true
+	await tick(2)
+	pl.paws[1].trigger_edge = false
+	pl.paws[1].trigger = false
+
+
+func spear() -> void:
+	Game.story["hunt"] = 4
+	Game.story["count"] = 0
+	Game.story["maps"] = []
+	Game.worn.stuff.clear()
+	Game.worn.order.clear()
+	w.hunt._aim()
+	ok("without a speargun the arrow points at the shop", w.hunt._goal.distance_to(w.shop.global_position) < 2.0)
+	var g: Gear = Gear.make("spear1")
+	g.player = pl
+	w.add_child(g)
+	g.global_position = pl.head_pos()
+	g.hold(pl.paws[1], true)
+	var tried: int = 0
+	var got: Array[String] = []
+	for kind: String in ["f_sprat", "f_stripe", "f_parrot"]:
+		var s: Shoals.Shoal = null
+		for q: Shoals.Shoal in w.shoals.all:
+			if q.kind == kind and q.zone == "reef":
+				s = q
+				break
+		for k: int in 6:
+			var c: Vector3 = s.node.global_position
+			var from: Vector3 = Vector3.INF
+			for a: int in 8:
+				var t: Vector3 = c + Vector3(cos(a * 0.785), 0.1, sin(a * 0.785)) * 4.5
+				if ray(c, t).is_empty() and w.shoals._free(t, 0.5) and w.water_level(t) > t.y + 1.0:
+					from = t
+			if from == Vector3.INF:
+				await tick(30)
+				continue
+			tried += 1
+			pl.teleport(from)
+			pl.cam.look_at(c)
+			hand(0, Vector3(-0.1, -0.3, 0))
+			aim_at(c)
+			await tick(20)
+			var i: int = 0
+			while s.spots[i].a < 0.0:
+				i += 1
+			aim_at(w.shoals.place(s, i))
+			await tick(1)
+			aim_at(w.shoals.place(s, i))
+			await fire()
+			for t: int in int(4.0 / DT):
+				await tick()
+				if g.hook_state == 0:
+					break
+			if not g.caught.is_empty():
+				got.append(g.caught[0].id)
+				ok("the line brings it back to the gun", g.hook_state == 0 and g.caught[0].global_position.distance_to(pl.paws[1].pos) < 1.2, "%.1f m" % g.caught[0].global_position.distance_to(pl.paws[1].pos))
+				await fire()
+				await tick(4)
+				break
+	ok("the speargun catches fish", got.size() == 3, "%s with %d shots" % [got, tried])
+	ok("the trigger puts them into the backpack", Game.worn.count() == 3 and g.caught.is_empty(), "%s" % Game.worn.stuff)
+	ok("and that is what the hunt wanted", int(Game.story["hunt"]) == 5)
+	pl.teleport(Vector3(4, -11.0, 6))
+	pl.cam.rotation = Vector3.ZERO
+	aim_at(w.ground(pl.head_pos()) + Vector3(0.1, 0, 0.1))
+	await tick(4)
+	await fire()
+	await tick(int(1.5 / DT))
+	ok("a spear in the ground comes back too", g.hook_state == 0 and g.caught.is_empty())
+	var s0: Shoals.Shoal = w.shoals.all[0]
+	pl.teleport(s0.node.global_position + Vector3(0, 0.3, 1.8))
+	for k: int in 10:
+		pl.velocity = Vector3(0, 0, -5)
+		await tick()
+	ok("rush at them and they flee", s0.fear > 0.5)
+	idle_hands()
+	g.to_belt(0) if pl.belt(0) == null else g.drop(Vector3.ZERO)
+	var big: Gear = Gear.make("spear2")
+	big.player = pl
+	w.add_child(big)
+	ok("the long speargun takes three", int(big.info["most"]) == 3)
+	big.queue_free()
+	g.queue_free()
+	Game.worn.stuff.clear()
+	Game.worn.order.clear()
+	await tick(2)
+
+
+func wall() -> void:
+	var m: Museum = null
+	for n: Node in w.find_children("*", "Museum", true, false):
+		if (n as Museum).fish:
+			m = n
+	var l: Loose = Loose.make("f_puffer")
+	w.add_child(l)
+	l.global_position = m.global_transform * Vector3(0.2, 1.4, 1.2)
+	l.freeze = true
+	await be_at(m.global_transform * Vector3(0.2, 1.5, 1.6), 10)
+	var c: int = Game.coins
+	l.global_position = m.global_transform * Vector3(0.2, 1.1, 0.3)
+	await tick(6)
+	ok("the first fish of a kind goes on the wall and pays well", (Game.story["wall"] as Dictionary).has("f_puffer") and Game.coins == c + Game.value_of("f_puffer") * 4, "+%d" % (Game.coins - c))
+
+
 func dig() -> void:
-	var d: Dig = w.hunt.digs[int(Game.story["dig"])]
+	var other: Dig = w.hunt.digs.filter(func(q: Dig) -> bool: return not q.marked)[0]
+	await be_at(other.global_position + Vector3(0, 0.75, 0.45))
+	for k: int in 7:
+		await stroke(1, Vector3(-0.25, -0.60, -0.50), Vector3(-0.15, -0.66, -0.15), 0.20)
+		await stroke(1, Vector3(-0.15, -0.45, -0.15), Vector3(-0.25, -0.45, -0.50), 0.12)
+	ok("digging anywhere else finds nothing", other.buried and newest() == null)
+	var d: Dig = w.hunt.digs[int(Game.story["maps"][0][0])]
 	var det: Gear = gears("detector")[0]
 	det.hold(pl.paws[1], true)
 	var near: Array[float] = []
@@ -565,10 +783,10 @@ func dig() -> void:
 	ok("scooping the sand away with your hands digs it up", not d.buried, "%d scoops" % n)
 	var l: Loose = newest()
 	ok("a treasure pops out", l != null and l.global_position.distance_to(d.global_position) < 3.0, "%s" % (l.id if l else "nothing"))
-	ok("the hunt pays and the next one comes", int(Game.story["hunt"]) == 1 and Game.coins >= coins + 50, "+%d coins, next: %s" % [Game.coins - coins, w.hunt.now()["say"]])
+	ok("the hunt pays and the next one comes", int(Game.story["hunt"]) == 2 and Game.coins >= coins + 60 and (Game.story["maps"] as Array).is_empty() and not d.marked, "+%d coins, next: %s" % [Game.coins - coins, w.hunt.now()["say"]])
 	await tick(int(1.5 / DT))
 	await bag_it(l)
-	ok("it goes into your backpack", Game.worn.count() == 1)
+	ok("it goes into your backpack", Game.worn.count() >= 1)
 
 
 func shelf() -> void:
@@ -599,11 +817,11 @@ func shelf() -> void:
 	ok("a second one is yours to sell", is_instance_valid(again) and not again.is_queued_for_deletion())
 	again.queue_free()
 	await tick(int(3.6 / DT))
-	ok("the shelf hunt is done", int(Game.story["hunt"]) != 1)
+	ok("the shelf hunt is done", int(Game.story["hunt"]) != 2)
 
 
 func mine() -> void:
-	Game.story["hunt"] = 2
+	Game.story["hunt"] = 3
 	Game.story["count"] = 0
 	w.hunt._aim()
 	var pick: Gear = gears("pick")[0]
@@ -624,7 +842,7 @@ func mine() -> void:
 	for l: Variant in got:
 		if is_instance_valid(l):
 			await bag_it(l)
-	ok("and count for the hunt", int(Game.story["count"]) >= 4 or int(Game.story["hunt"]) > 2, "%d" % int(Game.story["count"]))
+	ok("and count for the hunt", int(Game.story["count"]) >= 4 or int(Game.story["hunt"]) > 3, "%d" % int(Game.story["count"]))
 	var hard: Ore = an_ore("frost", true)
 	await swing_at(hard, 6)
 	ok("the stone pickaxe can't break frostquartz", not hard.broken)
@@ -790,6 +1008,8 @@ func saves() -> void:
 	Game.worn.order.clear()
 	Game.worn.put_in("frost_b", 3)
 	Game.worn.put_in("crown", 1)
+	Game.story["maps"] = [[3, 2], [7, 0]]
+	var maps_: Array = [[3, 2], [7, 0]]
 	var d: Dictionary = JSON.parse_string(JSON.stringify(Game.to_dict()))
 	var hunt_: int = int(Game.story["hunt"])
 	Game.fresh()
@@ -799,6 +1019,11 @@ func saves() -> void:
 		if g.has("in"):
 			bag = g["in"]
 	ok("saving keeps coins, level, fins, hunt, shelf and what is in your backpack", Game.coins == 1234 and Game.level == 5 and Game.up("fins") == 1 and int(Game.story["hunt"]) == hunt_ and int(bag.get("frost_b", 0)) == 3 and int(bag.get("crown", 0)) == 1, "%s" % [Game.story])
+	ok("and your treasure maps", str(Game.story["maps"]) == str(maps_), "%s" % [Game.story["maps"]])
+	var now_: Dictionary = Game.story.duplicate(true)
+	Game.from_dict({"v": 2, "story": {"hunt": 4}})
+	ok("a game from an older version goes on where it was", Hunt.LIST[int(Game.story["hunt"])]["kind"] == "dig" and Hunt.LIST[int(Game.story["hunt"])]["zone"] == "meadow")
+	Game.story = now_
 	Game.gear_saved = []
 	Game.story["hearts"] = {"violet": 1}
 	w.hunt._find_lost_hearts()
@@ -967,7 +1192,7 @@ func hands() -> void:
 func restart() -> void:
 	Game.restart()
 	await tick(30)
-	ok("starting over gives you the first hunt and the starter kit again", int(Game.story["hunt"]) == 0 and Game.coins == 0 and Game.worn != null and gears("pick").size() == 1 and gears("detector").size() == 1 and not Game.story["gate"] and (Game.story["shelf"] as Dictionary).is_empty())
+	ok("starting over gives you the first hunt and the starter kit again", int(Game.story["hunt"]) == 0 and Game.coins == 0 and Game.worn != null and gears("pick").size() == 1 and gears("detector").size() == 1 and not Game.story["gate"] and (Game.story["shelf"] as Dictionary).is_empty() and (Game.story["maps"] as Array).is_empty() and not w.hunt.digs.any(func(d: Dig) -> bool: return d.marked))
 	ok("and shuts the gate", not ray(Vector3(8, w.gate_y + 3.0, -78), Vector3(8, w.gate_y - 3.0, -78)).is_empty())
 	await tick(20)
 	ok("back on the beach", pl.head_pos().distance_to(pl.spawn) < 2.0)

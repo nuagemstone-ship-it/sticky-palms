@@ -16,6 +16,8 @@ var env: Environment
 var chute: Chute
 var shop: Shop
 var hunt: Hunt
+var shoals: Shoals
+var motes: Motes
 var ready_to_play: bool = false
 var wreck_front: Node3D
 var wreck_back: Node3D
@@ -636,8 +638,8 @@ func _old_things() -> void:
 			var b: float = a + TAU / 10.0
 			var q: Vector3 = ground(c + Vector3(cos(b) * 10.6, 7, sin(b) * 10.6), 16.0) + Vector3.DOWN * 0.15
 			built("lintel", Transform3D(Basis(Vector3((q - p).x, 0, (q - p).z).normalized(), Vector3.UP, Vector3((q - p).x, 0, (q - p).z).normalized().cross(Vector3.UP)), (p + q) * 0.5 + Vector3.UP * 5.66), 64.0)
-	for s: Array in [["head", Vector3(-6, 0, -66), 2.6], ["head", Vector3(24, 0, -92), -0.6], ["wall", Vector3(22, 0, -68), 0.8], ["wall", Vector3(-9, 0, -84), 1.9], ["wall", Vector3(-3, 0, -95), 0.2], ["steps", Vector3(8, 0, -63), 0.0], ["column_1", Vector3(27, 0, -78), 0.3], ["column_2", Vector3(-12, 0, -74), 0.9], ["column_0", Vector3(18, 0, -99), 0.2]]:
-		built(s[0], _yaw(ground((s[1] as Vector3) + Vector3(0, -14, 0), 24.0) + Vector3.DOWN * 0.25, float(s[2]), 0.0, 0.10 if s[0] == "head" else 0.0), 60.0)
+	for s: Array in [["whaletail", Vector3(-6, 0, -66), 2.6], ["whaletail", Vector3(24, 0, -92), -0.6], ["wall", Vector3(22, 0, -68), 0.8], ["wall", Vector3(-9, 0, -84), 1.9], ["wall", Vector3(-3, 0, -95), 0.2], ["steps", Vector3(8, 0, -63), 0.0], ["column_1", Vector3(27, 0, -78), 0.3], ["column_2", Vector3(-12, 0, -74), 0.9], ["column_0", Vector3(18, 0, -99), 0.2]]:
+		built(s[0], _yaw(ground((s[1] as Vector3) + Vector3(0, -14, 0), 24.0) + Vector3.DOWN * 0.25, float(s[2]), 0.0, 0.08 if s[0] == "whaletail" else 0.0), 60.0)
 	for q: Dictionary in data["palms"]:
 		built("palmtree", Transform3D(Basis(Vector3.UP, float(q["r"])) * Basis.from_scale(Vector3.ONE * float(q["s"])), v3(q["p"]) + Vector3.DOWN * 0.12), 90.0)
 
@@ -709,9 +711,7 @@ func _camp() -> void:
 	_hz = tune.find_child("Hz", true, false)
 	_put(Station.make("chest", self), at.call(-5.6, 5.4), mid)
 	_put(Station.make("reset", self), at.call(-8.8, 5.8), mid)
-	_put(Npc.make("rubble", "Rubble\nshopkeeper", player), at.call(-8.0, -1.2), mid)
-	var pip: Node3D = _put(Npc.make("pip", "Pip\nhigh five?", player, 0.92), at.call(6.6, 4.8), mid)
-	pip.scale = Vector3.ONE * 0.80
+	_whale(at.call(4.6, -6.0), mid)
 	hunt = Hunt.new()
 	hunt.world = self
 	add_child(hunt)
@@ -733,15 +733,56 @@ func _camp() -> void:
 	_spawn_gear()
 	while wreck_back == null:
 		await get_tree().physics_frame
+	for i: int in 3:      # what was just built has to be solid before anything looks for a free place
+		await get_tree().physics_frame
+	shoals = Shoals.new()
+	shoals.world = self
+	shoals.player = player
+	add_child(shoals)
+	motes = Motes.new()
+	motes.world = self
+	motes.player = player
+	add_child(motes)
 	hunt.start()
+	_life()
 	_warm_up()
 	ready_to_play = true
+
+
+## Fish everywhere, and strings of bubbles here and there.
+func _life() -> void:
+	var spots: Dictionary = {}
+	for list: String in ["digs", "clams", "chests"]:
+		for d: Dictionary in data[list]:
+			var p: Vector3 = v3(d["p"])
+			var z: String = zone_at(p + Vector3.UP * 2.0)
+			if not spots.has(z):
+				spots[z] = []
+			(spots[z] as Array).append(p)
+	shoals.fill(spots)
+	var i: int = 0
+	for d: Dictionary in data["flora"]:
+		if d["m"] in ["coral_brain", "sponge_tube", "anemone"]:
+			i += 1
+			if i % 23 == 0:
+				motes.vent(v3(d["p"]) + v3(d["n"]) * 0.25)
+
+
+## The golden whale, once you could afford it.
+func _whale(p: Vector3, look: Vector3) -> void:
+	var w: Node3D = _thing("statue", p, look, 1.25, Vector3(0.62, 0.95, 0.60))
+	var show: Callable = func() -> void:
+		w.visible = Game.up("statue") > 0
+		for c: Node in w.find_children("*", "CollisionShape3D", true, false):
+			(c as CollisionShape3D).set_deferred("disabled", not w.visible)
+	Game.changed.connect(show)
+	show.call()
 
 
 ## While the picture is still dark, everything is drawn once, so nothing stutters when you see it for the first time.
 func _warm_up() -> void:
 	var all: Array[Material] = [MeshLib.material()]
-	for n: String in ["cave", "water", "waterfall", "foam", "lava", "flame", "shaft", "sea", "deep"]:
+	for n: String in ["cave", "water", "waterfall", "foam", "lava", "flame", "shaft", "sea", "deep", "fish", "motes"]:
 		all.append(_shader(n))
 	var flash: StandardMaterial3D = StandardMaterial3D.new()
 	flash.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED

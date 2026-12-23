@@ -3,18 +3,22 @@ extends Node3D
 ## The thread through the game: one hunt after another, each a bit further and deeper. The arrow on your left wrist points at it,
 ## the map in camp shows it, and it pays the moment it is done. After the last one there is always another buried treasure.
 
-## kind: dig = the red X, mine = pick up ore, get = pick up a thing, shelf = something on the shelf, heart, see = go there, gate, won
+## kind: scroll = break one out of a rock, dig = the red X on your scroll, trade = give the old stone what it wants, fish = with the speargun, mine = pick up ore, get = pick up a thing, shelf = something on the shelf, heart, see = go there, gate, won
 const LIST: Array[Dictionary] = [
-	{"kind": "dig", "zone": "reef", "say": "Dig at the red X\nin the Coral Gardens", "pay": 50},
+	{"kind": "scroll", "say": "Break the scroll out of the\npale rock with your pickaxe", "pay": 40},
+	{"kind": "dig", "zone": "reef", "say": "Dig at the red X\nin the Coral Gardens", "pay": 60},
 	{"kind": "shelf", "say": "Put a treasure on\nthe shelf in camp", "pay": 50},
 	{"kind": "mine", "item": "copper", "n": 6, "say": "Mine 6 pieces of copper", "pay": 60},
+	{"kind": "fish", "item": "", "n": 3, "say": "Spear 3 fish\n(speargun from the shop)", "pay": 90},
 	{"kind": "get", "item": "pearl", "n": 1, "say": "Take a pearl\nfrom a giant clam", "pay": 80},
+	{"kind": "trade", "say": "Give the old stone in camp\nthe ore it asks for", "pay": 80},
 	{"kind": "dig", "zone": "meadow", "say": "Dig at the red X\nin the Seagrass Meadow", "pay": 100},
 	{"kind": "heart", "tone": "gold", "say": "Open the captain's chest\nin the Wreck", "pay": 200},
 	{"kind": "see", "zone": "falls", "say": "Find Echo Falls", "pay": 100},
 	{"kind": "mine", "item": "gold", "n": 5, "say": "Mine 5 pieces of gold\n(iron pickaxe)", "pay": 180},
 	{"kind": "dig", "zone": "kelp", "say": "Dig at the red X\nin the Kelp Forest", "pay": 180},
 	{"kind": "heart", "tone": "green", "say": "Break the green heart free\nin Glow Grotto (iron pickaxe)", "pay": 300},
+	{"kind": "fish", "item": "f_grouper", "n": 1, "say": "Spear a big grouper\nby the Wreck or in the Kelp Forest", "pay": 240},
 	{"kind": "dig", "zone": "wreck", "say": "Dig at the red X\nby the Wreck", "pay": 220},
 	{"kind": "mine", "item": "frost", "n": 6, "say": "Mine 6 pieces of frostquartz", "pay": 260},
 	{"kind": "heart", "tone": "violet", "say": "Break the violet heart free\nin Crystal Hall (crystal pickaxe)", "pay": 450},
@@ -29,6 +33,9 @@ var player: Player
 var museum: Museum
 var gate: Gate
 var digs: Array[Dig] = []
+var rocks: Array[ScrollRock] = []
+var stone: OldStone
+var chasing: int = -1                ## the X the arrow points at, -1 = none
 var altars: Dictionary = {}          ## colour -> HeartOre
 var captain: Chest
 var _goal: Vector3 = Vector3.INF
@@ -48,18 +55,36 @@ func now() -> Dictionary:
 	var i: int = int(Game.story["hunt"])
 	if i < LIST.size():
 		return LIST[i]
-	var z: String = FAR[(i * 3 + 1) % FAR.size()]
-	return {"kind": "dig", "zone": z, "say": "A new map! Dig at the red X\n%s" % World.NAMES[z], "pay": 200 + 40 * mini(i - LIST.size(), 20)}
+	var k: int = i - LIST.size()
+	var pay: int = 200 + 40 * mini(k, 20)
+	match k % 4:      # there is always something to do
+		0: return {"kind": "trade", "say": "Give the old stone in camp\nthe ore it asks for", "pay": pay}
+		2:
+			var f: String = ["", "f_lantern", "f_moon", "f_bass", "f_parrot"][(k / 4) % 5]
+			return {"kind": "fish", "item": f, "n": 5 if f == "" else (1 if f == "f_moon" else 2), "say": "Spear 5 fish" if f == "" else ("Spear a moonfish" if f == "f_moon" else "Spear 2 %s" % {"f_lantern": "lanternfish", "f_bass": "kelp bass", "f_parrot": "parrotfish"}[f]), "pay": pay}
+	return {"kind": "dig", "say": "Find a treasure scroll\nand dig at its red X", "pay": pay}
 
 
 ## Everything that is buried, locked or growing out there. Called once, when the rock is ready.
 func start() -> void:
 	player = world.player
-	for d: Dictionary in world.data["digs"]:
+	var seen: Dictionary = {}
+	for d: Dictionary in world.data["digs"]:      # every third good spot has a rock with a scroll in it, the others can hide a treasure
+		if not world.shoals._free(world.v3(d["p"]) + Vector3.UP * 0.95, 0.42) or not world.shoals._free(world.v3(d["p"]) + Vector3.UP * 1.5, 0.42):      # something built stands there: nobody could reach it
+			continue
+		var k: int = int(seen.get(d["z"], 0))
+		seen[d["z"]] = k + 1
+		if k % 3 == 1 and d["z"] != "cove":
+			_rock_at(d["z"], world.v3(d["p"]), k * 1.7)
+			continue
 		var g: Dig = Dig.make(d["z"], player)
 		world.add_child(g)
 		g.global_position = world.v3(d["p"])
 		digs.append(g)
+	_rock_at("cove", world.ground(World.HOME + FIRST_ROCK, 6.0), 2.6)
+	for m: Array in Game.story["maps"]:
+		if int(m[0]) < digs.size():
+			digs[int(m[0])].mark(true, int(m[1]))
 	for c: Dictionary in world.data["clams"]:
 		var g: Clam = Clam.make(player, float(c["r"]) * 2.0)
 		world.add_child(g)
@@ -97,6 +122,13 @@ func start() -> void:
 	museum = Museum.new()
 	museum.player = player
 	world._put(museum, World.HOME + Vector3(-11.0, 3.2, -1.0), World.HOME + Vector3(0, 0, -1), 0.03)
+	var wall: Museum = Museum.new()
+	wall.player = player
+	wall.fish = true
+	world._put(wall, World.HOME + Vector3(7.4, 3.2, 4.6), World.HOME + Vector3(0, 0, -1), 0.03)
+	stone = OldStone.new()
+	stone.player = player
+	world._put(stone, World.HOME + Vector3(-2.7, 3.2, -5.6), World.HOME + Vector3(0, 0, -1), 0.04)
 	Game.picked.connect(_picked)
 	Game.discovered.connect(_seen)
 	Game.changed.connect(func() -> void: _write())
@@ -118,6 +150,16 @@ func start() -> void:
 	get_tree().create_timer(5.5).timeout.connect(func() -> void:      # the first thing you read: what to do, and where to look for the way
 		if _busy <= 0.0:
 			banner("YOUR HUNT", str(now()["say"]) + "\nThe orange arrow on your left wrist shows the way", Vector3.INF, 7.0))
+
+
+const FIRST_ROCK: Vector3 = Vector3(1.9, 3.0, -4.6)      ## the very first scroll waits in sight of the camp
+
+
+func _rock_at(zone: String, p: Vector3, turn: float) -> void:
+	var r: ScrollRock = ScrollRock.make_rock(zone, player)
+	world.add_child(r)
+	r.global_transform = Transform3D(Basis(Vector3.UP, turn), p + Vector3.DOWN * 0.04)
+	rocks.append(r)
 
 
 func _chest(p: Vector3, turn: float, zone: String) -> void:
@@ -174,33 +216,24 @@ func _aim() -> void:
 	var h: Dictionary = now()
 	_goal = Vector3.INF
 	var me: Vector3 = player.head_pos()
+	chasing = _best_map(str(h.get("zone", "")) if h["kind"] == "dig" else "")
+	if chasing >= 0:      # a map in your head goes first
+		_goal = digs[chasing].global_position
+		return
 	match str(h["kind"]):
-		"dig":
-			var k: int = int(Game.story["dig"])
-			if k < 0 or k >= digs.size() or digs[k].zone != h["zone"]:
-				var fit: Array[int] = []
-				for i: int in digs.size():
-					if digs[i].zone == h["zone"]:
-						fit.append(i)
-				if int(Game.story["hunt"]) == 0:      # the very first one lies close to the way out
-					fit.sort_custom(func(a: int, b: int) -> bool: return digs[a].global_position.distance_to(Vector3(0, -12, 14)) < digs[b].global_position.distance_to(Vector3(0, -12, 14)))
-					k = fit[0]
-				else:
-					k = fit.pick_random()
-				Game.story["dig"] = k
-				Game.dirty()
-			if not digs[k].marked:
-				digs[k].mark(true)
-			_goal = digs[k].global_position
+		"scroll", "dig":
+			_goal = _near_rock(me)
+		"trade":
+			_goal = stone.global_position + Vector3.UP
+			var a: Dictionary = stone.ask()
+			if int(a["have"]) + _carried(str(a["id"])) < int(a["n"]):
+				_goal = _near_ore(str(a["id"]), me)
+		"fish":
+			_goal = world.shoals.nearest(str(h["item"]), me)
+			if not get_tree().get_nodes_in_group("gear").any(func(n: Node) -> bool: return (n as Gear).kind == "spear"):
+				_goal = world.shop.global_position + Vector3.UP
 		"mine":
-			var best: float = 1e9
-			for n: Node in get_tree().get_nodes_in_group("ores"):
-				var o: Ore = n
-				if o.id == h["item"] and not o.broken and world.area_of(world.zone_at(o.global_position)) != "heart":
-					var d: float = o.global_position.distance_to(me)
-					if d < best:
-						best = d
-						_goal = o.global_position
+			_goal = _near_ore(h["item"], me)
 		"get":
 			var best: float = 1e9
 			for n: Node in get_tree().get_nodes_in_group("clams"):
@@ -221,6 +254,104 @@ func _aim() -> void:
 					break
 		"won":
 			_goal = gate._great_at if me.y < -33.0 and me.z < -40.0 else Vector3(8, world.gate_y, -78)
+
+
+func _near_ore(id: String, me: Vector3) -> Vector3:
+	var best: Vector3 = Vector3.INF
+	for n: Node in get_tree().get_nodes_in_group("ores"):
+		var o: Ore = n
+		if o.id == id and not o.broken and world.area_of(world.zone_at(o.global_position)) != "heart" and (best == Vector3.INF or o.global_position.distance_to(me) < best.distance_to(me)):
+			best = o.global_position
+	return best
+
+
+func _near_rock(me: Vector3) -> Vector3:
+	var best: Vector3 = Vector3.INF
+	for n: Node in get_tree().get_nodes_in_group("loose"):      # one is lying around already
+		if n is Scroll and (n as Scroll).spot < 0:
+			return (n as Node3D).global_position
+	for r: ScrollRock in rocks:
+		if not r.broken and (best == Vector3.INF or r.global_position.distance_to(me) < best.distance_to(me)):
+			best = r.global_position
+	return best
+
+
+## How many pieces of an ore you have with you.
+func _carried(id: String) -> int:
+	var n: int = 0
+	for g: Node in get_tree().get_nodes_in_group("gear"):
+		if (g as Gear).kind == "bag" and (g as Gear).state != Gear.LOOSE:
+			for k: String in (g as Gear).stuff.keys():
+				if Game.base_id(k) == id:
+					n += int((g as Gear).stuff[k])
+	for p: Paw in player.paws:
+		if p.held != null and is_instance_valid(p.held) and Game.base_id(p.held.id) == id:
+			n += p.held.count
+	return n
+
+
+# --- treasure maps ----------------------------------------------------------------
+
+## A place on the paper map: -0.5 to 0.5 from left to right and from bottom to top.
+static func map_at(p: Vector3) -> Vector3:
+	return Vector3((p.x + 112.0) / 224.0 - 0.5, 0.5 - (p.z + 112.0) / 234.0, 0)
+
+
+## You opened a scroll: picks the place, writes it down and puts the X there. tier = how good the treasure is at least.
+func new_map(tier: int, from: String) -> int:
+	var want: String = ""
+	var i: int = int(Game.story["hunt"])
+	for k: int in [i, i + 1]:      # the hunt you are on, or the one right after it, wants a treasure from somewhere
+		if want == "" and k < LIST.size() and LIST[k]["kind"] == "dig" and (k == i or LIST[i]["kind"] in ["scroll", "trade"]):
+			want = LIST[k]["zone"]
+	for m: Array in Game.story["maps"]:
+		if digs[int(m[0])].zone == want:
+			want = ""
+	if want == "":
+		want = FAR.pick_random() if from == "" or from in ["cove", "falls", "glow", "vault"] or randf() < 0.5 else from
+	var fit: Array[int] = []
+	for k: int in digs.size():
+		if digs[k].zone == want and not digs[k].marked:
+			fit.append(k)
+	if fit.is_empty():
+		for k: int in digs.size():
+			if not digs[k].marked:
+				fit.append(k)
+	var at: int = fit.pick_random()
+	if i <= 1:      # the very first one lies close to the way out
+		fit.sort_custom(func(a: int, b: int) -> bool: return digs[a].global_position.distance_to(Vector3(0, -12, 14)) < digs[b].global_position.distance_to(Vector3(0, -12, 14)))
+		at = fit[0]
+	(Game.story["maps"] as Array).append([at, tier])
+	digs[at].mark(true, tier)
+	if now()["kind"] == "scroll":
+		_done(1.6)      # first you look at the map
+	else:
+		Sfx.play("discover", player.head_pos(), -6.0, 0.0)
+		banner(["TREASURE MAP", "TREASURE MAP", "SILVER MAP", "GOLDEN MAP"][clampi(tier, 0, 3)], "%s\nThe orange arrow leads you to the red X" % World.NAMES[digs[at].zone])
+	Game.done()
+	_aim()
+	_write()
+	return at
+
+
+## The closest X you have a map for, in the place the hunt is about if there is one.
+func _best_map(zone: String) -> int:
+	var best: int = -1
+	var best_d: float = 1e9
+	for m: Array in Game.story["maps"]:
+		var k: int = int(m[0])
+		if k >= digs.size():
+			continue
+		var d: float = digs[k].global_position.distance_to(player.head_pos()) + (0.0 if zone == "" or digs[k].zone == zone else 1000.0)
+		if d < best_d:
+			best_d = d
+			best = k
+	return best
+
+
+func traded() -> void:
+	if now()["kind"] == "trade":
+		_done()
 
 
 ## The way there. Out of a cave or into one leads through its door first, so the arrow never points through 40 metres of rock without a hint.
@@ -262,9 +393,15 @@ func _path(a: String, b: String) -> Array:
 	return []
 
 
-func dug(_d: Dig) -> void:
+func dug(d: Dig) -> void:
+	var k: int = digs.find(d)
+	Game.story["maps"] = (Game.story["maps"] as Array).filter(func(m: Array) -> bool: return int(m[0]) != k)
+	Game.done()
 	if now()["kind"] == "dig":
 		_done()
+	else:
+		_aim()
+		_write()
 
 
 func shelved() -> void:
@@ -276,7 +413,7 @@ func _picked(id: String, n: int) -> void:
 	var h: Dictionary = now()
 	if id.begins_with("heart_") and int((Game.story["hearts"] as Dictionary).get(id.trim_prefix("heart_"), 0)) == 0:
 		Game.story["hearts"][id.trim_prefix("heart_")] = 1
-	if h["kind"] in ["mine", "get"] and h["item"] == id:
+	if (h["kind"] in ["mine", "get", "fish"] and h["item"] == id) or (h["kind"] == "fish" and h["item"] == "" and Game.is_fish(id)):
 		Game.story["count"] = int(Game.story["count"]) + n
 		if int(Game.story["count"]) >= int(h["n"]):
 			_done()
@@ -316,20 +453,22 @@ func check() -> void:
 				_done()
 
 
-func _done() -> void:
+func _done(wait: float = 0.0) -> void:
 	var h: Dictionary = now()
 	Game.coins += int(h["pay"])
 	Game.story["hunt"] = int(Game.story["hunt"]) + 1
 	Game.story["count"] = 0
-	Game.story["dig"] = -1
 	_busy = 3.2
 	Game.done()
 	Sfx.play("levelup", player.head_pos() + Vector3.UP * 0.3, -3.0, 0.0)
 	Sfx.play("coin", player.head_pos(), -4.0)
-	banner("HUNT DONE", "+%d coins" % int(h["pay"]))
+	if wait > 0.0:
+		get_tree().create_timer(wait).timeout.connect(banner.bind("HUNT DONE", "+%d coins" % int(h["pay"])))
+	else:
+		banner("HUNT DONE", "+%d coins" % int(h["pay"]))
 	_aim()
 	_write()
-	get_tree().create_timer(3.4).timeout.connect(func() -> void: banner("NEXT", str(now()["say"])))
+	get_tree().create_timer(3.4 + wait).timeout.connect(func() -> void: banner("NEXT", str(now()["say"])))
 
 
 # --- what you see of it -------------------------------------------------------------
@@ -400,7 +539,7 @@ func board() -> Node3D:
 
 
 func _on_map(p: Vector3) -> Vector3:
-	return Vector3((p.x + 112.0) / 224.0 * 1.52 - 0.76, 1.095 + (0.5 - (p.z + 112.0) / 234.0) * 1.52 * 234.0 / 224.0 * 0.86, 0.02)
+	return map_at(p) * Vector3(1.52, 1.52 * 234.0 / 224.0 * 0.86, 0) + Vector3(0, 1.095, 0.02)
 
 
 func _write() -> void:
@@ -408,7 +547,9 @@ func _write() -> void:
 		return
 	var h: Dictionary = now()
 	var s: String = str(h["say"])
-	if h["kind"] == "mine":
+	if chasing >= 0 and h["kind"] != "dig":
+		s = "Treasure map: dig at the red X\nin %s" % World.NAMES[digs[chasing].zone]
+	elif h["kind"] == "mine" or (h["kind"] == "fish" and int(h["n"]) > 1):
 		s += "\n%d of %d" % [int(Game.story["count"]), int(h["n"])]
 	_hint.text = s
 	_pay.text = "+%d" % int(h["pay"])

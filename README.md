@@ -1,15 +1,17 @@
 # Reefhaul
 
-A calm diving and mining adventure for Meta Quest 3, made in Godot. You are a small diver with a pickaxe, a metal detector and a whole sea to explore.
+A calm diving and mining adventure for Meta Quest 3, made in Godot. You are a small diver with a pickaxe, a metal detector, a speargun and a whole sea to explore. There is nobody else out here, only fish.
 
 **Download:** the newest `Reefhaul.apk` is always here: https://github.com/nuagemstone-ship-it/sticky-palms/releases/latest/download/Reefhaul.apk
 
 ## How it plays
 1. The orange arrow on your left wrist points at your hunt, the green one on your right wrist points home. The map in camp shows the same.
-2. Swim out, follow the arrow, dig up treasure, mine ore, open chests and clams, look into the caves.
-3. Carry it home: put the first treasure of each kind on the shelf (double pay), tip the rest into the barrel.
-4. Buy a better pickaxe, fins, a sea scooter, a stronger detector. Then go further and deeper.
-5. Find the four hearts of the sea and open the gate in the Sunken City.
+2. Buried treasure can only be found with a scroll. Break one out of a pale rock (any pickaxe will do, the metal detector beeps when one is near), or drop the ore the old stone on the beach asks for into its hollow. The rarer the ore, the better the treasure.
+3. Take the scroll in your hand and it opens as a map with a red X. Follow the arrow there and scoop the sand away with your hands.
+4. Spear fish: glide up slowly, pull the trigger, and the line brings the fish back. Pull the trigger again to pack it. If you rush at them they are gone.
+5. Carry it all home: the first treasure of each kind goes on the shelf, the first fish of each kind on the wall (both pay extra), the rest into the barrel.
+6. Buy a better pickaxe, fins, a sea scooter, a longer speargun. Then go further and deeper.
+7. Find the four hearts of the sea and open the gate in the Sunken City.
 
 Nothing attacks you, you have plenty of air, and lava only bounces.
 
@@ -20,7 +22,7 @@ Nothing attacks you, you have plenty of air, and lava only bounces.
 | Left stick | walk or swim slowly |
 | Right stick | turn |
 | Grip | hold on to walls, ropes and things; over your shoulder: your backpack; on a chest: lift the lid |
-| Trigger | put things in your backpack, use the scooter, hookshot or drill |
+| Trigger | put things in your backpack, use the speargun, scooter, hookshot or drill |
 | A or X | put the tool in your hand on your belt, or take one out |
 | Hold B or Y | back to camp |
 
