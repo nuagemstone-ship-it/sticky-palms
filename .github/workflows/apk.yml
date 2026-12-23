@@ -44,7 +44,7 @@ jobs:
         run: |
           godot --headless --import || true
           godot --headless --import
-          for t in play; do
+          for t in play loaded; do
             echo "== $t"
             timeout 900 godot --headless --fixed-fps 90 --path . res://tests/$t.tscn > /tmp/$t.log 2>&1 || true
             grep -E "PASS|FAIL|RESULT|SCRIPT ERROR|Parse Error" /tmp/$t.log | sort -u | head -80

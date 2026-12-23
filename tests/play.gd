@@ -1143,6 +1143,7 @@ func race() -> void:
 	while r.on and secs < 150.0:
 		var to: Vector3 = s.global_transform.affine_inverse() * (r.goal() - Vector3.UP * 0.9)
 		var want: Vector2 = Vector2(clampf(atan2(to.x, -to.z) * 1.5, -1.0, 1.0), clampf(to.y / maxf(3.0, absf(to.z)) * 4.0, -1.0, 1.0))
+		s._gas.set_value(0.62 if absf(atan2(to.x, -to.z)) > 0.9 else 0.05)      # slower in the bends
 		steer = steer.lerp(want, 1.0 - exp(-5.0 * DT))      # nobody turns a wheel in no time
 		var b: Basis = pl.origin.global_basis.inverse() * s.global_basis
 		c.position = rest + b * Vector3(steer.x * 0.19, 0, steer.y * 0.16)

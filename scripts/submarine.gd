@@ -165,7 +165,7 @@ func _process(dt: float) -> void:
 	var gas: float = 1.0 - _gas.value if here else 0.0
 	gas = 0.0 if gas < 0.08 else gas
 	speed = lerpf(speed, gas * TOP, 1.0 - exp(-(0.9 if gas * TOP > speed else 1.5) * dt))
-	_turn = lerpf(_turn, -_steer.x * 1.05, 1.0 - exp(-3.2 * dt))
+	_turn = lerpf(_turn, -_steer.x * 1.28, 1.0 - exp(-3.2 * dt))
 	_rise = lerpf(_rise, _steer.y * (0.35 + 0.65 * speed / TOP), 1.0 - exp(-2.6 * dt))
 	rotation.y += _turn * dt * (0.55 + 0.45 * minf(1.0, speed / 4.0))
 	var way: Vector3 = -global_basis.z * speed + Vector3.UP * _rise * 5.5

@@ -60,6 +60,9 @@ func _ready() -> void:
 			Game.changed.emit()
 			for i: int in 150:
 				await get_tree().process_frame
+		if v[0] == "q_smoke":
+			for i: int in 260:
+				await get_tree().process_frame
 		if v[0] == "q_boat":
 			w.trench.dock.step = 3
 			w.trench.dock.sub.set_working(true)
@@ -203,6 +206,27 @@ func _things(w: World) -> Array:
 	out.append(["q_map2", tr.maps[1].global_transform * Vector3(-0.4, 0.4, 3.0), tr.maps[1].global_position])
 	for n: Node in w.find_children("*", "LogBoard", true, false):
 		out.append(["q_log", (n as Node3D).global_transform * Vector3(0.4, 1.5, 3.0), (n as Node3D).global_transform * Vector3(0, 1.0, 0)])
+	var rr: RandomNumberGenerator = RandomNumberGenerator.new()      # close looks at the reef from a diver's height
+	rr.seed = 12
+	for i: int in 9:
+		for k: int in 60:
+			var a: Vector3 = w.ground(Vector3(rr.randf_range(-26, 26), -3, rr.randf_range(-30, 18)), 30.0) + Vector3.UP * 1.1
+			var way: Vector3 = Vector3.FORWARD.rotated(Vector3.UP, rr.randf() * TAU)
+			var h: Dictionary = get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(a, a + way * 9.0, 1))
+			if w.shoals._free(a, 0.6) and w.zone_at(a) == "reef" and not h.is_empty() and (h["position"] as Vector3).distance_to(a) > 3.5:
+				out.append(["c_%d" % i, a, h["position"] + Vector3.DOWN * 0.3])
+				break
+	for i: int in 24:      # random views of the trench, like somebody swimming about
+		for k: int in 80:
+			var z: int = i % 7
+			var a: Vector3 = w.ground(tr._mid[z] + Vector3(rr.randf_range(-0.7, 0.7) * tr._size[z].x, 0, rr.randf_range(-0.7, 0.7) * tr._size[z].z), 40.0) + Vector3.UP * rr.randf_range(1.4, 5.0)
+			var way: Vector3 = Vector3.FORWARD.rotated(Vector3.UP, rr.randf() * TAU) + Vector3.DOWN * 0.12
+			var h: Dictionary = get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(a, a + way * 14.0, 1))
+			if w.shoals._free(a, 0.7) and h.is_empty() and a.y < -80.0:
+				out.append(["v_%d" % i, a, a + way * 10.0])
+				break
+	var sm: Vector3 = tr._hot[4][0]
+	out.append(["q_smoke", sm + Vector3(5.5, 4.6, 5.5), sm + Vector3(0, 6.0, 0)])
 	out.append(["q_ride", tr.path[14], tr.path[17]])
 	for i: int in tr.tunes.size():
 		near.call("q_tune%d" % i, tr.tunes[i].global_position, Vector3(1.6, 0.9, 1.8))

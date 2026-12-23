@@ -89,6 +89,7 @@ func v3(a: Array) -> Vector3:
 func _ready() -> void:
 	Game.world = self
 	data = ((load("res://cave/props.json") as JSON).data as Dictionary).duplicate()
+	data["flora"] = (data["flora"] as Array) + ((load("res://cave/patches.json") as JSON).data as Array)      # small patches on bare sand (tests/patches.tscn finds the places)
 	for k: String in ["ores", "digs", "clams", "chests", "flora", "crystals"]:
 		data[k] = (data[k] as Array).duplicate()
 	trench = Trench.new()

@@ -339,7 +339,7 @@ func _smoke(at: Vector3, s: float) -> CPUParticles3D:
 	mt.proximity_fade_enabled = false
 	m.material = mt
 	p.mesh = m
-	p.amount = 16
+	p.amount = 22
 	p.lifetime = 5.0
 	p.preprocess = 5.0
 	p.direction = Vector3.UP
@@ -351,13 +351,13 @@ func _smoke(at: Vector3, s: float) -> CPUParticles3D:
 	p.scale_amount_min = 0.7 * s
 	p.scale_amount_max = 1.2 * s
 	var c: Curve = Curve.new()
-	for q: Vector2 in [Vector2(0, 0.35), Vector2(0.4, 1.0), Vector2(1, 1.9)]:
+	c.max_value = 2.0      # first: otherwise the points are cut off at 1
+	for q: Vector2 in [Vector2(0, 0.40), Vector2(0.12, 0.62), Vector2(0.45, 1.15), Vector2(1, 1.95)]:
 		c.add_point(q)
-	c.max_value = 2.0
 	p.scale_amount_curve = c
 	var g: Gradient = Gradient.new()
-	g.colors = PackedColorArray([Color(1.0, 0.48, 0.16, 0.75), Color(0.30, 0.14, 0.20, 0.52), Color(0.12, 0.08, 0.16, 0.30), Color(0.08, 0.06, 0.12, 0.0)])
-	g.offsets = PackedFloat32Array([0.0, 0.12, 0.55, 1.0])
+	g.colors = PackedColorArray([Color(1.0, 0.62, 0.24, 0.95), Color(0.62, 0.20, 0.13, 0.85), Color(0.115, 0.070, 0.105, 0.80), Color(0.10, 0.065, 0.115, 0.55), Color(0.09, 0.06, 0.12, 0.0)])
+	g.offsets = PackedFloat32Array([0.0, 0.07, 0.17, 0.62, 1.0])
 	p.color_ramp = g
 	world.add_child(p)
 	p.global_position = at

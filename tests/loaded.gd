@@ -2,8 +2,12 @@ extends Node3D
 ## Starts the game with a save where everything in the trench is done, and checks that it is still done.
 
 
+var fails: int = 0
+
+
 func ok(n: String, good: bool, info: String = "") -> void:
 	print(("PASS  " if good else "FAIL  ") + n + "   " + info)
+	fails += int(not good)
 
 
 func _ready() -> void:
@@ -39,5 +43,5 @@ func _ready() -> void:
 	for i: int in 600:
 		await get_tree().physics_frame
 	ok("... and moves on because that is done already", int(Game.story["hunt"]) == 25, "%d" % int(Game.story["hunt"]))
-	print("RESULT")
+	print("RESULT: ALL PASSED" if fails == 0 else "RESULT: %d FAILED" % fails)
 	get_tree().quit()
