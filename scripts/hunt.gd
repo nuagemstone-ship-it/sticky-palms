@@ -103,7 +103,7 @@ func start() -> void:
 	Game.restarted.connect(_again)
 	for i: int in 2:
 		var wr: Label3D = player.paws[i].watch
-		var arr: MeshInstance3D = Models.node("arrow_hunt" if i == 0 else "arrow_home", wr.position + wr.basis.z * 0.040 - HandModel.FWD * 0.050)
+		var arr: MeshInstance3D = Models.node("arrow_hunt" if i == 0 else "arrow_home", wr.position + wr.basis.z * 0.024 - HandModel.FWD * 0.036)
 		arr.layers = Models.HANDS
 		wr.get_parent().add_child(arr)
 		_arrow.append(arr)

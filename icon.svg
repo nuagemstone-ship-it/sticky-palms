@@ -1,10 +1,9 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="256" height="256" viewBox="0 0 256 256">
-<defs><linearGradient id="s" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#4a2a8c"/><stop offset=".45" stop-color="#ff4f8f"/><stop offset=".72" stop-color="#ffa43c"/></linearGradient></defs>
+<defs><linearGradient id="s" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#39c8dc"/><stop offset=".55" stop-color="#1784b4"/><stop offset="1" stop-color="#123f7a"/></linearGradient></defs>
 <rect width="256" height="256" rx="52" fill="url(#s)"/>
-<circle cx="128" cy="150" r="66" fill="#ffe27a"/>
-<path d="M0 184h256v20a52 52 0 0 1-52 52H52a52 52 0 0 1-52-52z" fill="#18b8c4"/>
-<path d="M84 206h88M104 224h48" stroke="#ffe27a" stroke-width="7" stroke-linecap="round"/>
-<path d="M120 214c0-40 4-74 20-106l13 5c-13 30-16 62-13 101z" fill="#7a4326"/>
-<g fill="#167a45"><path d="M146 108c-22-26-58-28-78 4 30-12 56-6 78-4z"/><path d="M146 108c-34-6-60 16-58 52 18-26 38-38 58-52z"/><path d="M146 108c14-30 50-38 76-10-32-6-56 2-76 10z"/><path d="M146 108c32-2 56 20 52 56-16-28-34-42-52-56z"/><path d="M146 108c-14-28-6-58 24-70-10 24-14 46-24 70z"/></g>
-<circle cx="138" cy="116" r="10" fill="#5e3218"/><circle cx="154" cy="117" r="10" fill="#5e3218"/>
-</svg>
+<path d="M0 62c22-16 42-16 64 0s42 16 64 0 42-16 64 0 42 16 64 0V52A52 52 0 0 0 204 0H52A52 52 0 0 0 0 52z" fill="#c9fbff"/>
+<path d="M0 214c40-26 74-20 110-6s90 12 146-14v10a52 52 0 0 1-52 52H52a52 52 0 0 1-52-42z" fill="#f2c98a" stroke="#1a1420" stroke-width="5"/>
+<path d="M128 214 62 142l4-36 28-20 34 18 34-18 28 20 4 36z" fill="#ff6a4a" stroke="#1a1420" stroke-width="9" stroke-linejoin="round"/>
+<path d="m94 86 34 18-20 36-42-34z" fill="#ffc07a"/><path d="m162 86-34 18 20 36 42-34z" fill="#ff9a5a"/><path d="m108 140 20 74 20-74-20-36z" fill="#ff8458"/><path d="m148 140 46 2-66 72z" fill="#c8362e"/><path d="m108 140-46 2 66 72z" fill="#e8503c"/>
+<path d="M128 214 62 142l4-36 28-20 34 18 34-18 28 20 4 36z" fill="none" stroke="#1a1420" stroke-width="9" stroke-linejoin="round"/>
+<circle cx="208" cy="112" r="11" fill="none" stroke="#dffcff" stroke-width="6"/><circle cx="224" cy="84" r="6" fill="#dffcff"/><circle cx="40" cy="104" r="8" fill="none" stroke="#dffcff" stroke-width="5"/></svg>

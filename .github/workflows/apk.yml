@@ -11,7 +11,7 @@ concurrency:
 env:
   GODOT: 4.6.3-stable
   VENDORS: 5.2.1-stable
-  APK: StickyPalms.apk
+  APK: Reefhaul.apk
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -44,7 +44,7 @@ jobs:
         run: |
           godot --headless --import || true
           godot --headless --import
-          for t in feel rules map city ways people size guns heist; do
+          for t in play; do
             echo "== $t"
             timeout 900 godot --headless --fixed-fps 90 --path . res://tests/$t.tscn > /tmp/$t.log 2>&1 || true
             grep -E "PASS|FAIL|RESULT|SCRIPT ERROR|Parse Error" /tmp/$t.log | sort -u | head -80
@@ -55,9 +55,9 @@ jobs:
         run: |
           sudo apt-get install -y -qq xvfb libgl1-mesa-dri >/dev/null 2>&1 || true
           mkdir -p tests/raw
-          SHOT=start,coral,hideout2,map,pier2,drain,park,store,lobby,cell,guns LIBGL_ALWAYS_SOFTWARE=1 timeout 600 xvfb-run -a -s '-screen 0 1280x720x24' godot --rendering-method gl_compatibility --audio-driver Dummy --fixed-fps 30 --path . res://tests/shots.tscn 2>&1 | tee /tmp/shots.log | grep -E "draws|SHADER|rror" || true
+          SHOT=camp,board,shelf,shop,wrist,reef,reef2,meadow,kelp,wreck,ruins,gate,falls,glow,crystal,ember,heart,dig,clam,captain,heart_violet LIBGL_ALWAYS_SOFTWARE=1 timeout 600 xvfb-run -a -s '-screen 0 1280x720x24' godot --rendering-method gl_compatibility --audio-driver Dummy --fixed-fps 30 --path . res://tests/shots.tscn 2>&1 | tee /tmp/shots.log | grep -E "draws|SHADER|rror" || true
           ! grep -E "SHADER ERROR|Shader compilation failed|SCRIPT ERROR" /tmp/shots.log
-          python3 -c "import glob,os; f=glob.glob('tests/raw/*.png'); print(len(f),'pictures', [os.path.getsize(x)//1024 for x in f]); assert len(f)>=11 and min(os.path.getsize(x) for x in f)>120000"
+          python3 -c "import glob,os; f=glob.glob('tests/raw/*.png'); print(len(f),'pictures', [os.path.getsize(x)//1024 for x in f]); assert len(f)>=21 and min(os.path.getsize(x) for x in f)>120000"
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: pictures, path: tests/raw/*.png, if-no-files-found: ignore, retention-days: 3 }
@@ -81,13 +81,15 @@ jobs:
           BT=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
           "$BT/apksigner" verify --print-certs "build/$APK" | head -3
           "$BT/aapt2" dump badging "build/$APK" | grep -E "^package|sdkVersion|targetSdk|native-code|uses-feature|launchable"
-          "$BT/aapt2" dump badging "build/$APK" | grep -q "name='com.stickypalms.game'"
+          "$BT/aapt2" dump badging "build/$APK" | grep -q "name='com.reefhaul.game'"
           "$BT/aapt2" dump xmltree --file AndroidManifest.xml "build/$APK" | grep -iE "oculus|IMMERSIVE_HMD|headtracking|supportedDevices|quest|focusaware" || true
-          unzip -l "build/$APK" | grep -E "\.so$|city.scn"
-          unzip -l "build/$APK" | grep -q "city.scn"
+          unzip -l "build/$APK" | grep -E "\.so$|cave.scn"
+          unzip -l "build/$APK" | grep -q "cave.scn"
           "$BT/aapt2" dump xmltree --file AndroidManifest.xml "build/$APK" | grep -q "com.oculus.intent.category.VR"
           unzip -l "build/$APK" | grep -q libopenxr_loader.so
           ls -la build
       - name: Publish
         env: { GH_TOKEN: "${{ github.token }}" }
-        run: gh release create "v$(cat VERSION).${GITHUB_RUN_NUMBER}" "build/$APK" --title "Sticky Palms $(cat VERSION).${GITHUB_RUN_NUMBER}" --notes "Quest test build. Download StickyPalms.apk and install it on the headset."
+        run: |
+          cp "build/$APK" build/StickyPalms.apk     # the link from before keeps working: it is the same file
+          gh release create "v$(cat VERSION).${GITHUB_RUN_NUMBER}" "build/$APK" build/StickyPalms.apk --title "Reefhaul $(cat VERSION).${GITHUB_RUN_NUMBER}" --notes "Quest test build. Download Reefhaul.apk and install it on the headset."

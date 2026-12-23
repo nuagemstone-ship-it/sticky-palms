@@ -132,7 +132,7 @@ func enter_flat() -> void:
 
 ## Runs once per picture the headset shows, so what you see never stutters against your hands.
 func _process(dt: float) -> void:
-	_fade_a = maxf(0.0, _fade_a - dt * 2.0)
+	_fade_a = maxf(0.0, _fade_a - minf(dt, 0.05) * 2.0) if world == null or world.ready_to_play or flat else 1.4
 	_fade.visible = _fade_a > 0.01
 	_fade_mat.albedo_color.a = clampf(_fade_a, 0.0, 1.0)
 	if frozen:

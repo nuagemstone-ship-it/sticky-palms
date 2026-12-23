@@ -736,7 +736,30 @@ func _camp() -> void:
 	while wreck_back == null:
 		await get_tree().physics_frame
 	hunt.start()
+	_warm_up()
 	ready_to_play = true
+
+
+## While the picture is still dark, everything is drawn once, so nothing stutters when you see it for the first time.
+func _warm_up() -> void:
+	var all: Array[Material] = [MeshLib.material()]
+	for n: String in ["cave", "water", "waterfall", "foam", "lava", "flame", "shaft", "sea", "deep"]:
+		all.append(_shader(n))
+	var flash: StandardMaterial3D = StandardMaterial3D.new()
+	flash.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	all.append(flash)
+	var hold: Node3D = Node3D.new()
+	player.cam.add_child(hold)
+	for i: int in all.size():
+		var mi: MeshInstance3D = MeshInstance3D.new()
+		var b: BoxMesh = BoxMesh.new()
+		b.size = Vector3.ONE * 0.05
+		mi.mesh = b
+		mi.material_override = all[i]
+		mi.position = Vector3(-0.35 + 0.07 * i, 0.0, -1.0)
+		hold.add_child(mi)
+	MeshLib.burst(hold, player.cam.global_position + Vector3(0, 0, -1), Vector3.UP, 4, Color(1, 0.9, 0.5), 0.02, 0.5)
+	get_tree().create_timer(0.5).timeout.connect(hold.queue_free)
 
 
 func _flame(at: Vector3) -> void:
