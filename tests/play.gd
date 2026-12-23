@@ -21,7 +21,7 @@ func _ready() -> void:
 	start(hz)
 	await frames(10)
 	var only: String = OS.get_environment("ONLY")
-	for n: String in ["moving", "climbing", "dummies", "pistol", "loading", "ripping", "cutting", "reactions", "organs", "pace", "warm", "xray", "yard", "machines", "saving"]:
+	for n: String in ["moving", "climbing", "steps", "dummies", "pistol", "loading", "ripping", "cutting", "reactions", "organs", "pace", "warm", "xray", "yard", "machines", "saving"]:
 		if (only == "" or only.split(",").has(n)) and has_method("t_" + n):
 			print("== ", n, " at ", hz, " Hz")
 			await call("t_" + n)
@@ -870,6 +870,38 @@ func t_saving() -> void:
 	for i: int in 3:
 		Game.tell("shot", {"part": 2})
 	check("a job brings points and makes room for a new one", Game.points >= p0 + 60 and j.now[0] != 0 and j.now.size() == 3)
+
+
+## The board: every step really changes how you move, in the right direction, and nothing breaks at the ends.
+func t_steps() -> void:
+	var high: Dictionary = {}
+	for k: String in ["jump", "gravity", "speed"]:
+		for s: int in [0, 4]:
+			Game.nudge(k, s - int(Game.step[k]))
+			place(Vector3(0, 0.6, 14.5))
+			real(0, Vector3(-0.25, 0.30, -0.15))
+			real(1, Vector3(0.25, 0.30, -0.15))
+			await frames(hz / 2)
+			var top: float = 0.0
+			if k == "speed":
+				for i: int in 7:
+					await stroke([Vector3(0.24, 0.20, -0.42), Vector3(0.24, -0.02, -0.30), Vector3(0.24, -0.04, 0.05), Vector3(0.24, 0.16, 0.22)], 0.16)
+					top = maxf(top, Vector2(pl.velocity.x, pl.velocity.z).length())
+					await stroke([Vector3(0.24, 0.16, 0.22), Vector3(0.24, 0.34, -0.10), Vector3(0.24, 0.20, -0.42)], 0.14)
+			else:
+				await stroke([Vector3(0.25, 0.30, -0.15), Vector3(0.25, -0.18, -0.15)], 0.16)
+				await stroke([Vector3(0.25, -0.18, -0.15), Vector3(0.25, 0.0, -0.15)], 0.10)
+				for i: int in hz * 2:
+					top = maxf(top, feet())
+					await get_tree().process_frame
+			high[k + str(s)] = snappedf(top, 0.01)
+		Game.nudge(k, 2 - int(Game.step[k]))
+	check("jump: the highest step jumps higher than the lowest", high["jump4"] > high["jump0"] * 1.3, "%.2f / %.2f m" % [high["jump0"], high["jump4"]])
+	check("gravity: the lowest step floats higher", high["gravity0"] > high["gravity4"] * 1.2, "%.2f / %.2f m" % [high["gravity0"], high["gravity4"]])
+	check("speed: the highest step runs faster", high["speed4"] > high["speed0"] + 1.0 and high["speed4"] < 15.5, "%.1f / %.1f m/s" % [high["speed0"], high["speed4"]])
+	check("and back in the middle it is his number again", is_equal_approx(Game.t("jump"), 1.15) and is_equal_approx(Game.t("gravity"), 8.5) and is_equal_approx(Game.t("max_speed"), 10.0))
+	real(0, Vector3(-0.28, 0.40, -0.10))
+	real(1, Vector3(0.28, 0.40, -0.10))
 
 
 ## If the headset cannot keep up, small things are given up, one step at a time.
