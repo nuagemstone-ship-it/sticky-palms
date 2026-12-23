@@ -246,14 +246,24 @@ func follow(dt: float) -> void:
 			var b: Basis = Basis(Vector3.UP, player.yaw)
 			var tilt: Basis = Basis.from_euler(Vector3(0.10, PI, 1.2 if side == 0 else -1.2)) if kind == "pick" else Basis.from_euler(Vector3(-1.2, PI, 0))
 			if kind == "detector":
-				tilt = Basis.from_euler(Vector3(-0.34, PI, 0))      # hangs back along your hip, out of the way
-			global_transform = Transform3D(b * tilt, player.head_pos() + b * (BELT_AT[side] + (Vector3(0, -0.03, 0.17) if kind == "detector" else Vector3.ZERO)))
+				tilt = Basis.from_euler(Vector3(-0.30, PI, 0))      # hangs back along your hip, out of the way
+			elif kind == "scooter":
+				tilt = Basis.from_euler(Vector3(-0.25, PI, 0))
+			global_transform = Transform3D(b * tilt, player.head_pos() + b * (BELT_AT[side] + _hang()))
 		BACK:
 			global_position = player.head_pos() + Basis(Vector3.UP, player.yaw) * Vector3(0, -0.22, 0.16)
 	if _squash > 0.0:
 		_squash = maxf(0.0, _squash - dt * 3.5)
 		var w: float = sin(_squash * 18.0) * _squash * 0.12
 		_vis.scale = Vector3(1.0 + w, 1.0 - w, 1.0 + w)
+
+
+## Long and big things hang a bit further back.
+func _hang() -> Vector3:
+	match kind:
+		"detector": return Vector3(0, -0.06, 0.34)
+		"scooter": return Vector3(-0.40 if side == 0 else 0.02, -0.04, 0.36)
+	return Vector3.ZERO
 
 
 func _physics_process(_dt: float) -> void:
