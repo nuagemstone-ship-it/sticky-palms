@@ -21,7 +21,7 @@ func _ready() -> void:
 	start(hz)
 	await frames(10)
 	var only: String = OS.get_environment("ONLY")
-	for n: String in ["moving", "climbing", "dummies", "pistol", "loading", "ripping", "cutting", "reactions", "xray", "yard", "machines", "saving"]:
+	for n: String in ["moving", "climbing", "dummies", "pistol", "loading", "ripping", "cutting", "reactions", "organs", "xray", "yard", "machines", "saving"]:
 		if (only == "" or only.split(",").has(n)) and has_method("t_" + n):
 			print("== ", n, " at ", hz, " Hz")
 			await call("t_" + n)
@@ -490,7 +490,6 @@ func t_cutting() -> void:
 	# fast and sideways through the chest, tilted
 	var d: Dummy = await dummy(Vector3(0.0, 0, 13.65))
 	var before: int = Dummy.all.size()
-	var bones0: int = (d.bone_k[1]["v"] as PackedVector3Array).size()
 	await swing(s, d.parts[1].global_position + Vector3(0, 0.02, 0), Vector3(-1, -0.25, 0), Vector3(0, 0.0, -1), 9.0, 0.45)
 	await frames(4)
 	check("a fast swing goes through the body", Dummy.all.size() > before, "%d pieces" % Dummy.all.size())
@@ -502,7 +501,7 @@ func t_cutting() -> void:
 		check("both halves have parts and bones", d.count() >= 1 and other.count() >= 1 and d.look.opened and other.look.opened, "%d + %d parts" % [d.count(), other.count()])
 		var v0: int = (d.skin_k[1]["v"] as PackedVector3Array).size() if d.skin_k[1] != null else 0
 		var v1: int = (other.skin_k[1]["v"] as PackedVector3Array).size() if other.skin_k[1] != null else 0
-		check("the cut goes through the chest itself", v0 > 30 and v1 > 30 and bones0 > 0, "%d / %d corners" % [v0, v1])
+		check("the cut goes through the chest itself", v0 > 150 and v1 > 150 and v0 + v1 > 924, "%d / %d corners" % [v0, v1])
 		await frames(hz)
 		check("the halves lie apart", d.middle().distance_to(other.middle()) > 0.12, "%.2f m" % d.middle().distance_to(other.middle()))
 		# cut a half again
@@ -855,3 +854,42 @@ func t_saving() -> void:
 	for i: int in 3:
 		Game.tell("shot", {"part": 2})
 	check("a job brings points and makes room for a new one", Game.points >= p0 + 60 and j.now[0] != 0 and j.now.size() == 3)
+
+
+func t_organs() -> void:
+	place(Vector3(0, 0.6, 14.5))
+	var d: Dummy = await dummy(Vector3(0, 0, 12.0))
+	var n0: int = Item.all.size()
+	for i: int in 12:
+		d.shot(1, d.parts[1].global_transform * Vector3(-0.02, 0.0, 0.09), d.parts[1].global_basis * Vector3(0, 0, 1) * -1.0, 1.0, 0.008, 0.5)
+	await frames(6)
+	check("enough holes in the chest let organs out", Item.all.size() > n0, "%d out, inside %s" % [Item.all.size() - n0, d.organs])
+	d = await dummy(Vector3(0, 0, 12.0))
+	n0 = Item.all.size()
+	var up: Vector3 = d.parts[2].global_basis.y
+	d.slice(Plane(up, up.dot(d.parts[2].global_position + up * 0.05)), [2])
+	await frames(hz)
+	var brain: Item = null
+	for i: Item in Item.all:
+		if i.id == "organ_brain":
+			brain = i
+	check("a cut through the skull frees the brain", brain != null)
+	if brain != null:
+		check("it lies on the ground", brain.global_position.y > 0.02 and brain.global_position.y < 0.4, "%.2f m" % brain.global_position.y)
+		place(brain.global_position + Vector3(0, 0.6, 0.35))
+		await frames(6)
+		real(1, pl.origin.to_local(brain.global_position + Vector3(0, 0.03, 0)), Vector3(0, -0.5, -1))
+		await frames(4)
+		press(1, true)
+		await frames(6)
+		check("and can be picked up", brain.main == pl.paws[1])
+		press(1, false)
+	d = await dummy(Vector3(0, 0, 12.0))
+	var n: Vector3 = Vector3(0.05, 1, 0).normalized()
+	var made: Array[Dummy] = d.slice(Plane(n, n.dot(d.parts[1].global_position + Vector3(0, -0.03, 0))), [1])
+	var left: int = 0
+	for x: Dummy in [d] + made:
+		for i: int in 5:
+			left += int(x.organs[i])
+	check("a cut chest shares its organs out", left >= 3 and left <= 5, "%d still inside" % left)
+	real(1, Vector3(0.28, 0.40, -0.10))

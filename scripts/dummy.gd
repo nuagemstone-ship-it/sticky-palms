@@ -27,6 +27,10 @@ var state: PackedInt32Array = PackedInt32Array()
 var stretch: PackedFloat32Array = PackedFloat32Array()
 var health: PackedFloat32Array = PackedFloat32Array()     ## joints
 var bone: PackedFloat32Array = PackedFloat32Array()       ## bones, 0 = broken
+const ORGANS: Array = [["organ_brain", 2, Vector3(0, 0.612, 0.014)], ["organ_heart", 1, Vector3(-0.014, 0.302, -0.030)], ["organ_lung_l", 1, Vector3(-0.060, 0.318, -0.004)],
+	["organ_lung_r", 1, Vector3(0.060, 0.318, -0.004)], ["organ_stomach", 1, Vector3(0.018, 0.222, -0.020)]]
+var organs: Array[bool] = [true, true, true, true, true]
+var _guts_shown: bool = false
 var skin_k: Array = []                    ## triangle lists, see Flesh
 var bone_k: Array = []
 var holders: Array[Hold] = []
@@ -57,6 +61,7 @@ var _stag: Vector3 = Vector3.ZERO
 var _hop: float = 0.0
 var _flash: float = 0.0
 var _creak: float = 0.0
+var _side: int = -1                ## which half of a cut chest or head this piece has
 var _tension: float = 0.0
 
 
@@ -318,6 +323,12 @@ func tear(b: int, kick: Vector3 = Vector3.ZERO, how: String = "RIPPED OFF") -> v
 	Fx.puff(at, apart, 9, DARK_CHIP, 0.018 * size, 2.4)
 	Fx.puff(at, -apart, 6, BONE_CHIP, 0.011 * size, 2.8)
 	Game.tell("tear", {"part": b, "stretch": was, "how": how, "dummy": self})
+	if b == 1:
+		_show_guts()
+		if randf() < 0.75:
+			spill(4, -apart * 1.2 + Vector3.UP)
+	elif b == 2:
+		_show_guts()
 	give_points(NAMES[b] + " " + how, 25 + int(was * 30.0), c)
 	_lose(0.9 if b == 2 else (0.8 if b == 1 else 0.22))
 	knock(3.0)
@@ -472,6 +483,10 @@ func _soreness(b: int, r: Vector3, hurt: float, at: Vector3, dir: Vector3) -> vo
 	if it[1] > 1.15:
 		var big: float = clampf(0.018 + 0.021 * float(it[1]), 0.0, 0.080 if b < 3 else 0.046)
 		var fresh: bool = int(it[2]) < 0
+		if not _guts_shown and b in [1, 2]:
+			_show_guts()
+		if float(it[1]) > 2.3 and b in [1, 2]:
+			_maybe_spill(b, it[0], big, dir)
 		it[2] = look.add_mark(it[0], it[0], big, 3, it[2])
 		if fresh or hurt > 0.3:
 			Fx.puff(at, -dir, 8, DARK_CHIP, 0.020, 3.5)
@@ -590,12 +605,54 @@ func fling(b: int, v: Vector3) -> void:
 			parts[i].linear_velocity = parts[i].linear_velocity.lerp(v, 1.0 if i == b else 0.62)
 
 
+# --- organs ------------------------------------------------------------------------
+
+func _show_guts() -> void:
+	var l: Array = []
+	for i: int in 5:
+		l.append(Flesh.organs[i] if organs[i] and parts[ORGANS[i][1]] != null else null)
+	look.wear_guts(Flesh.build(l) if l.any(func(x: Variant) -> bool: return x != null) else null)
+	_guts_shown = true
+
+
+## Falls out and can be picked up.
+func spill(i: int, push: Vector3) -> void:
+	if not organs[i] or parts[ORGANS[i][1]] == null:
+		return
+	organs[i] = false
+	_show_guts()
+	var b: int = ORGANS[i][1]
+	var o: Item = Item.make(ORGANS[i][0])
+	get_parent().add_child(o)
+	o.scale_to(size)
+	o.global_transform = parts[b].global_transform * Transform3D(Basis.IDENTITY, (ORGANS[i][2] as Vector3) * size - _rest[b])
+	o.linear_velocity = parts[b].linear_velocity + push
+	o.angular_velocity = Vector3(randf_range(-5, 5), randf_range(-5, 5), randf_range(-5, 5))
+	o.slip_out(self)
+	Sfx.play("grab_body", o.global_position, 0.0, 0.1, 0.8)
+	Fx.puff(o.global_position, push, 5, DARK_CHIP, 0.014, 2.0)
+	Game.tell("organ", {"organ": i, "dummy": self})
+	give_points(["BRAIN", "HEART", "LUNG", "LUNG", "STOMACH"][i] + " OUT", 25, o.global_position)
+	_lose(1.0 if i < 2 else 0.4)
+
+
+## A big opening right in front of an organ lets it out.
+func _maybe_spill(b: int, r: Vector3, wide: float, dir: Vector3) -> void:
+	for i: int in 5:
+		if organs[i] and int(ORGANS[i][1]) == b and (ORGANS[i][2] as Vector3).distance_to(r) < wide + 0.085 and randf() < 0.45:
+			spill(i, (-dir + Vector3.UP * 0.6).normalized() * randf_range(1.0, 2.2))
+			return
+
+
 # --- cutting -----------------------------------------------------------------------
 
 ## Cuts straight through the parts in `which` along a plane in the world. Everything that is no longer
 ## connected becomes a new ragdoll. Returns the new ones (empty = the blade found nothing to cut off).
 func slice(plane: Plane, which: Array[int]) -> Array[Dummy]:
 	var made: Array[Dummy] = []
+	if _sawing:
+		return made
+	var saw: Array = []                 # [part, its bones, plane]: cut on the side, see _saw_bones
 	var halves: Dictionary = {}         # part -> [skin below, skin above, bone below, bone above, plane in the rest pose]
 	for b: int in which:
 		if parts[b] == null:
@@ -607,8 +664,9 @@ func slice(plane: Plane, which: Array[int]) -> Array[Dummy]:
 		var s: Array = Flesh.cut(skin_k[b], pl, Color(0.17, 0.155, 0.17), 0.0, 0.012)
 		if s.is_empty() or s[0] == null or s[1] == null:
 			continue
-		var k: Array = Flesh.cut(bone_k[b], pl, Color(0.90, 0.87, 0.80), 0.0035) if bone_k[b] != null else [null, null]
-		halves[b] = [s[0], s[1], k[0], k[1], pl, s[2]]
+		if bone_k[b] != null:
+			saw.append([b, bone_k[b], pl])
+		halves[b] = [s[0], s[1], null, null, pl, s[2]]
 	if halves.is_empty():
 		return made
 	# which pieces still hang together?
@@ -655,6 +713,7 @@ func slice(plane: Plane, which: Array[int]) -> Array[Dummy]:
 		d.kept = false
 		d._begin()
 		d._joined.fill(false)
+		d.organs.fill(false)
 		for x: int in others[g]:
 			@warning_ignore("integer_division")
 			var b: int = x / 2
@@ -662,8 +721,10 @@ func slice(plane: Plane, which: Array[int]) -> Array[Dummy]:
 			if halves.has(b):
 				var h: Array = halves[b]
 				var up: int = x % 2
+				if b in [1, 2]:
+					d._side = x
 				d.skin_k[b] = h[up]
-				d.bone_k[b] = h[2 + up]
+				d._half[b] = up
 				d._part(b, old.global_transform, [Flesh.hull(h[up], _rest[b] / size, size), Basis.IDENTITY], (1.0 - float(h[5])) if up == 1 else float(h[5]))
 			else:
 				d.skin_k[b] = skin_k[b]
@@ -705,7 +766,8 @@ func slice(plane: Plane, which: Array[int]) -> Array[Dummy]:
 			continue
 		var h: Array = halves[b]
 		skin_k[b] = h[mini(up, 1)]
-		bone_k[b] = h[2 + mini(up, 1)]
+		bone_k[b] = null
+		_half[b] = mini(up, 1)
 		var cs: CollisionShape3D = parts[b].get_child(0)
 		cs.shape = Flesh.hull(skin_k[b], _rest[b] / size, size)
 		cs.basis = Basis.IDENTITY
@@ -726,6 +788,30 @@ func slice(plane: Plane, which: Array[int]) -> Array[Dummy]:
 				look.joints[j] = Vector4(1, 0, look.joints[j].z, 0)
 	for h: Hold in holders.duplicate():
 		_rehold(h, gone, made, halves)
+	# organs: right at the cut they fall out, the others go with their side
+	for i: int in 5:
+		var b: int = ORGANS[i][1]
+		if not organs[i] or parts[b] == null:
+			continue
+		if halves.has(b):
+			var off: float = (halves[b][4] as Plane).distance_to(ORGANS[i][2])
+			if absf(off) < (0.050 if i == 0 else 0.034):
+				spill(i, (plane.normal * signf(off) + Vector3.UP) * 0.9)
+				continue
+			var up: int = 1 if off > 0.0 else 0
+			if group[b * 2 + up] != keep:
+				organs[i] = false
+				for d: Dummy in made:
+					if d.parts[b] != null and d._side == up + b * 2:
+						d.organs[i] = true
+		elif gone.has(b):
+			organs[i] = false
+			for d: Dummy in made:
+				if d.parts[b] != null:
+					d.organs[i] = true
+	_show_guts()
+	for d: Dummy in made:
+		d._show_guts()
 	for b: int in gone:
 		if parts[b] != null:
 			parts[b].collision_layer = 0
@@ -738,7 +824,7 @@ func slice(plane: Plane, which: Array[int]) -> Array[Dummy]:
 	look.wear(Flesh.build(skin_k), null)
 	wake()
 	_apart(made)
-	_bones_later(made)
+	_saw_bones(made, saw)
 	if halves.has(0) or halves.has(1) or halves.has(2):
 		_lose(1.0)
 	else:
@@ -748,14 +834,47 @@ func slice(plane: Plane, which: Array[int]) -> Array[Dummy]:
 	return made
 
 
-## The bones of the halves follow one picture later each: that keeps a cut from costing a frame.
-func _bones_later(made: Array[Dummy]) -> void:
-	for d: Dummy in [self] + made:
-		if is_instance_valid(d) and d.is_inside_tree():
-			d.look.wear_bones(Flesh.build(d.bone_k))
-			await get_tree().process_frame
-			if not is_inside_tree():
-				return
+var _sawing: bool = false
+var _half: Dictionary = {}
+
+
+## Sawing through a skeleton is a lot of triangles: another thread does it, the bones appear a few pictures later.
+func _saw_bones(made: Array[Dummy], saw: Array) -> void:
+	var all_: Array[Dummy] = [self]
+	all_.append_array(made)
+	for d: Dummy in all_:
+		d._sawing = true
+		if d.look.bones != null:
+			d.look.bones.visible = false
+	var out: Dictionary = {}
+	var id: int = WorkerThreadPool.add_task(func() -> void:
+		for s: Array in saw:
+			out[s[0]] = Flesh.cut(s[1], s[2], Color(0.90, 0.87, 0.80), 0.0035))
+	while not WorkerThreadPool.is_task_completed(id):
+		await get_tree().process_frame
+		if not is_inside_tree():
+			break
+	WorkerThreadPool.wait_for_task_completion(id)
+	for d: Variant in all_:
+		if not is_instance_valid(d) or not (d as Dummy).is_inside_tree():
+			continue
+		var x: Dummy = d
+		for b: int in x._half:
+			if out.has(b) and x.parts[b] != null:
+				x.bone_k[b] = out[b][x._half[b]]
+		x._half.clear()
+		x.look.wear_bones(Flesh.build(x.bone_k))
+		if x.look.bones != null:
+			x.look.bones.visible = true
+		x._sawing = false
+		if not is_inside_tree():
+			return
+		await get_tree().process_frame
+		if not is_inside_tree():
+			for y: Variant in all_:
+				if is_instance_valid(y):
+					(y as Dummy)._sawing = false
+			return
 
 
 ## Fresh pieces still overlap where they were joined: let them slip apart before they bump into each other.

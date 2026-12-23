@@ -65,6 +65,12 @@ const DATA: Dictionary = {
 		"edge": [Vector3(0, 0, -0.20), Vector3(0, 0, -0.33), Vector3(0, -0.09, -0.37)], "hard": 1.25, "price": 0},
 	"pan": {"name": "PAN", "mass": 1.4, "hold": "fist", "handle": Vector2(-0.05, 0.06), "boxes": [[Vector3(0.03, 0.03, 0.2), Vector3.ZERO], [Vector3(0.05, 0.26, 0.26), Vector3(0.01, 0, -0.25)]],
 		"edge": [Vector3(0, 0, -0.16), Vector3(0, 0, -0.26), Vector3(0, 0, -0.37), Vector3(0, 0.1, -0.25), Vector3(0, -0.1, -0.25)], "hard": 1.0, "feel": "pan", "price": 100},
+	# --- what falls out of a body ---
+	"organ_brain": {"name": "", "mass": 0.9, "boxes": [[Vector3(0.11, 0.085, 0.14), Vector3.ZERO]], "feel": "flesh", "life": 50.0, "shadow": 0.09},
+	"organ_heart": {"name": "", "mass": 0.4, "boxes": [[Vector3(0.06, 0.08, 0.055), Vector3.ZERO]], "feel": "flesh", "life": 50.0, "shadow": 0.06},
+	"organ_lung_l": {"name": "", "mass": 0.5, "boxes": [[Vector3(0.05, 0.13, 0.08), Vector3.ZERO]], "feel": "flesh", "life": 50.0, "shadow": 0.08},
+	"organ_lung_r": {"name": "", "mass": 0.5, "models": [["organ_lung_l", Vector3.ZERO]], "boxes": [[Vector3(0.05, 0.13, 0.08), Vector3.ZERO]], "feel": "flesh", "life": 50.0, "shadow": 0.08},
+	"organ_stomach": {"name": "", "mass": 0.5, "boxes": [[Vector3(0.10, 0.075, 0.05), Vector3.ZERO]], "feel": "flesh", "life": 50.0, "shadow": 0.08},
 	# --- things that do something ---
 	"grenade": {"type": "bomb", "name": "GRENADE", "mass": 0.45, "boxes": [[Vector3(0.065, 0.1, 0.065), Vector3(0, 0, 0)]], "models": [["grenade", Vector3.ZERO], ["grenade_lever", Vector3.ZERO]], "price": 500, "shadow": 0.07},
 	"charge": {"type": "charge", "name": "STICKY CHARGE", "mass": 0.6, "boxes": [[Vector3(0.085, 0.036, 0.12), Vector3.ZERO]], "price": 900, "shadow": 0.09},

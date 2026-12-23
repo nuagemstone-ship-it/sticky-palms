@@ -141,6 +141,32 @@ func _buy(p: Paw) -> bool:
 	return true
 
 
+## Organs of big and small bodies.
+func scale_to(k: float) -> void:
+	if is_equal_approx(k, 1.0):
+		return
+	for n: Node in visual.get_children():
+		(n as Node3D).scale = Vector3.ONE * k
+	for n: Node in get_children():
+		if n is CollisionShape3D:
+			(n as CollisionShape3D).scale = Vector3.ONE * k
+
+
+## It starts inside a body: let it get out before it bumps into it.
+func slip_out(who: Dummy) -> void:
+	collision_mask = 1 | 8
+	own_layer = 32
+	collision_layer = 32
+	await get_tree().create_timer(0.6, false, true).timeout
+	if state == LOOSE:
+		collision_mask = 1 | 2 | 8
+	own_layer = 8
+	if collision_layer != 0:
+		collision_layer = 8
+	if is_instance_valid(who):
+		who.wake()
+
+
 func part(n: String) -> Node3D:
 	return visual.get_node_or_null(n)
 

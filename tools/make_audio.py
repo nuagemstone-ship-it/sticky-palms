@@ -185,6 +185,9 @@ for i in range(3):
     save(f"clank_pan_{i}", mix((click(2200, 2, 0.012), 0, 0.8), (ring(fs, [0.55, 0.42, 0.33, 0.25, 0.18, 0.1], 0.7, [0.6, 0.5, 0.4, 0.35, 0.25, 0.2]), 0, 0.8)), 0.75)
     n = int(SR * 0.26)
     save(f"swing_{i}", bp(noise(0.26), 260, 2300) * np.exp(-((np.arange(n) / n - 0.45) / 0.19) ** 2) * (0.75 + 0.25 * np.sin(np.linspace(0, 40, n))), 0.6)
+for i in range(3):
+    save(f"clank_flesh_{i}", sat(mix((body(150, 62, 0.14, 0.07, 0.01), 0, 1.6), (lp(noise(0.09), 700) * env(int(SR * 0.09), 0.001, 0.045), 0, 1.4), (crackle(0.06, 4, 400, 1600), 0.004, 0.3)), 1.7), 0.7)
+save("take_flesh", mix((lp(noise(0.08), 900) * env(int(SR * 0.08), 0.005, 0.05), 0, 1.0), (body(120, 70, 0.1, 0.05, 0.01), 0, 0.7)), 0.55)
 for n_, f, g in (("take_metal", 1300, 1.0), ("take_wood", 520, 0.6), ("take_pan", 700, 1.3), ("holster", 600, 0.5), ("grab", 420, 0.3), ("stick", 800, 0.5)):
     save(n_, mix((lp(noise(0.06), 1800) * env(int(SR * 0.06), 0.003, 0.035), 0, 0.9), (clack(f, 0.09, 0.03, g, 150), 0.008, 0.8)), 0.6)
 n = int(SR * 0.42)

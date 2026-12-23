@@ -3,6 +3,7 @@ render_mode unshaded, cull_back;
 #include "look.gdshaderinc"
 #include "skin.gdshaderinc"
 #include "wounds.gdshaderinc"
+uniform float soft = 0.0;      // organs: not in the x-ray
 varying vec3 wpos;
 varying vec3 wn;
 varying vec3 rpos;
@@ -21,6 +22,9 @@ void vertex() {
 }
 
 void fragment() {
+	if (soft * xray > 0.5) {
+		discard;
+	}
 	vec3 n = normalize(wn);
 	vec3 r0 = normalize(rn);
 	vec3 v = normalize(wpos - CAMERA_POSITION_WORLD);

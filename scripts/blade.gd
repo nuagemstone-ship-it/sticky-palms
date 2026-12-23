@@ -137,13 +137,23 @@ func _swing(dt: float) -> void:
 		fast = maxf(fast, v.length())
 		if v.length() < 0.20 or v.length() > 90.0:
 			continue
-		var q: PhysicsRayQueryParameters3D = PhysicsRayQueryParameters3D.create(_tips[i] - v.normalized() * 0.03, now[i] + v.normalized() * 0.03, Dummy.LAYER)
+		var q: PhysicsRayQueryParameters3D = PhysicsRayQueryParameters3D.create(_tips[i] - v.normalized() * 0.03, now[i] + v.normalized() * (0.03 if v.length() > 2.0 else 0.055), Dummy.LAYER)
 		var h: Dictionary = space.intersect_ray(q)
 		if h.is_empty() or not (h["collider"] as Object).has_meta(&"dummy"):
 			continue
 		if _cut(h, v.limit_length(hand_v * 1.25 + 0.3) if hand_v != INF else v, now, i):
 			_tips.clear()
 			return
+	# resting on the skin and drawn along it: look just in front of the edge
+	var slow_v: Vector3 = ((now[3] - _tips[3]) / dt * ts - body_v * 0.5).limit_length(hand_v * 1.25 + 0.3 if hand_v != INF else 90.0)
+	if state == HELD and slow_v.length() > 0.2 and slow_v.length() < float(d["stuck"]):
+		var off: Vector3 = -global_basis.y.normalized() * 0.036
+		for w: Array in [[now[0], now[5]], [now[5], now[0]]]:
+			var q: PhysicsRayQueryParameters3D = PhysicsRayQueryParameters3D.create(w[0] + off, w[1] + off, Dummy.LAYER)
+			var h: Dictionary = space.intersect_ray(q)
+			if not h.is_empty() and (h["collider"] as Object).has_meta(&"dummy"):
+				_cut(h, slow_v, now, 3)
+				break
 	if fast > 6.0 and _whoosh <= 0.0 and state == HELD:
 		_whoosh = 0.32
 		Sfx.play("swing", now[5], clampf(-15.0 + fast, -12.0, -2.0), 0.12, 1.25)

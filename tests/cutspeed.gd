@@ -21,4 +21,5 @@ func _ready() -> void:
 		var t6: int = Time.get_ticks_usec()
 		print("SPEED skin %d  bones %d  build skin %d  build bones %d  hull %d  bodymesh %d us   (%d, %d corners)" % [t1 - t, t2 - t1, t3 - t2, t4 - t3, t5 - t4, t6 - t5, (Flesh.skin[1]["v"] as PackedVector3Array).size(), (Flesh.bones[1]["v"] as PackedVector3Array).size()])
 		x.free()
+		print("SPEED sizes ", (a[0]["v"] as PackedVector3Array).size(), " ", (a[1]["v"] as PackedVector3Array).size(), " of ", (Flesh.skin[1]["v"] as PackedVector3Array).size(), " shells ", Flesh.skin[1]["sh"].size(), " bones ", (b[0]["v"] as PackedVector3Array).size(), " ", (b[1]["v"] as PackedVector3Array).size())
 	get_tree().quit()

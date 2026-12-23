@@ -5,6 +5,7 @@ extends RefCounted
 
 static var skin: Array = []        ## the untouched body: nine chunks
 static var bones: Array = []       ## the untouched skeleton
+static var organs: Array = []      ## brain, heart, left lung, right lung, stomach
 static var skin_mesh: ArrayMesh
 static var bone_mesh: ArrayMesh
 
@@ -16,6 +17,20 @@ static func prepare() -> void:
 	bone_mesh = load("res://models/skeleton.res")
 	skin = _chunks(skin_mesh)
 	bones = _chunks(bone_mesh)
+	var o: Array = _chunks(load("res://models/organs.res"))
+	organs = [null, null, null, null, null]
+	for c: Variant in o:
+		if c == null or (c["v"] as PackedVector3Array).is_empty():
+			continue
+		var w: PackedFloat32Array = c["w"]
+		var a: int = 0
+		var n: int = (c["v"] as PackedVector3Array).size()
+		for i: int in range(0, n + 3, 3):
+			if i >= n or w[i * 4 + 3] != w[a * 4 + 3]:
+				var one: Dictionary = empty()
+				_copy(c, one, a, i)
+				organs[int(w[a * 4 + 3])] = one
+				a = i
 	for k: Dictionary in skin + bones:
 		k["sh"] = _shells(k)
 
@@ -58,6 +73,9 @@ static func _chunks(m: ArrayMesh) -> Array:
 		to[p] = i + 3
 	var out: Array = []
 	for p: int in 9:
+		if from[p] < 0:
+			out.append(null)
+			continue
 		var x: int = from[p]
 		var y: int = to[p]
 		out.append({"v": (a[Mesh.ARRAY_VERTEX] as PackedVector3Array).slice(x, y), "n": (a[Mesh.ARRAY_NORMAL] as PackedVector3Array).slice(x, y),
@@ -114,13 +132,21 @@ static func distances(k: Dictionary, plane: Plane) -> PackedVector3Array:
 
 
 static func _copy(k: Dictionary, o: Dictionary, a: int, b: int) -> void:
-	(o["v"] as PackedVector3Array).append_array((k["v"] as PackedVector3Array).slice(a, b))
-	(o["n"] as PackedVector3Array).append_array((k["n"] as PackedVector3Array).slice(a, b))
-	(o["c"] as PackedColorArray).append_array((k["c"] as PackedColorArray).slice(a, b))
-	(o["u"] as PackedVector2Array).append_array((k["u"] as PackedVector2Array).slice(a, b))
-	(o["s"] as PackedFloat32Array).append_array((k["s"] as PackedFloat32Array).slice(a * 3, b * 3))
-	(o["w"] as PackedFloat32Array).append_array((k["w"] as PackedFloat32Array).slice(a * 4, b * 4))
-	(o["m"] as PackedFloat32Array).append_array((k["m"] as PackedFloat32Array).slice(a * 3, b * 3))
+	# through typed variables: "x as PackedArray" would only fill a copy
+	var v: PackedVector3Array = o["v"]
+	var n: PackedVector3Array = o["n"]
+	var c: PackedColorArray = o["c"]
+	var u: PackedVector2Array = o["u"]
+	var s: PackedFloat32Array = o["s"]
+	var w: PackedFloat32Array = o["w"]
+	var m: PackedFloat32Array = o["m"]
+	v.append_array((k["v"] as PackedVector3Array).slice(a, b))
+	n.append_array((k["n"] as PackedVector3Array).slice(a, b))
+	c.append_array((k["c"] as PackedColorArray).slice(a, b))
+	u.append_array((k["u"] as PackedVector2Array).slice(a, b))
+	s.append_array((k["s"] as PackedFloat32Array).slice(a * 3, b * 3))
+	w.append_array((k["w"] as PackedFloat32Array).slice(a * 4, b * 4))
+	m.append_array((k["m"] as PackedFloat32Array).slice(a * 3, b * 3))
 
 
 ## Cuts one chunk along a plane (in the rest pose). Returns [the side the plane looks away from, the side it looks at],
@@ -275,16 +301,23 @@ static func _corner(k: Dictionary, q: Array, o: Dictionary) -> void:
 	var a: int = q[0]
 	var b: int = q[1]
 	var t: float = q[2]
-	(o["v"] as PackedVector3Array).append((k["v"][a] as Vector3).lerp(k["v"][b], t))
-	(o["n"] as PackedVector3Array).append(k["n"][a])
-	(o["c"] as PackedColorArray).append(k["c"][a])
-	(o["u"] as PackedVector2Array).append((k["u"][a] as Vector2).lerp(k["u"][b], t))
+	var v: PackedVector3Array = o["v"]
+	var n: PackedVector3Array = o["n"]
+	var c: PackedColorArray = o["c"]
+	var u: PackedVector2Array = o["u"]
+	var s: PackedFloat32Array = o["s"]
+	var w: PackedFloat32Array = o["w"]
+	var m: PackedFloat32Array = o["m"]
+	v.append((k["v"][a] as Vector3).lerp(k["v"][b], t))
+	n.append(k["n"][a])
+	c.append(k["c"][a])
+	u.append((k["u"][a] as Vector2).lerp(k["u"][b], t))
 	var near: int = a if t < 0.5 else b
-	(o["s"] as PackedFloat32Array).append_array((k["s"] as PackedFloat32Array).slice(near * 3, near * 3 + 3))
-	var w: PackedFloat32Array = k["w"]
-	(o["w"] as PackedFloat32Array).append_array([w[a * 4], w[a * 4 + 1], lerpf(w[a * 4 + 2], w[b * 4 + 2], t), w[a * 4 + 3]])
-	var m: PackedFloat32Array = k["m"]
-	(o["m"] as PackedFloat32Array).append_array([lerpf(m[a * 3], m[b * 3], t), lerpf(m[a * 3 + 1], m[b * 3 + 1], t), lerpf(m[a * 3 + 2], m[b * 3 + 2], t)])
+	s.append_array((k["s"] as PackedFloat32Array).slice(near * 3, near * 3 + 3))
+	var kw: PackedFloat32Array = k["w"]
+	w.append_array(PackedFloat32Array([kw[a * 4], kw[a * 4 + 1], lerpf(kw[a * 4 + 2], kw[b * 4 + 2], t), kw[a * 4 + 3]]))
+	var km: PackedFloat32Array = k["m"]
+	m.append_array(PackedFloat32Array([lerpf(km[a * 3], km[b * 3], t), lerpf(km[a * 3 + 1], km[b * 3 + 1], t), lerpf(km[a * 3 + 2], km[b * 3 + 2], t)]))
 
 
 ## A simple collision shape around a chunk. middle = where the part's origin is in the rest pose.

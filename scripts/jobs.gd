@@ -22,6 +22,7 @@ const LIST: Array = [
 	["SHOOT ONE OUT OF THE CANNON", "fired_out", {}, 1, 120],
 	["CRASH THE CART WITH ONE ON IT", "crash", {}, 1, 120],
 	["HIT ONE WITH THE WRECKING BALL", "wrecked", {}, 1, 120],
+	["GET A HEART OUT", "organ", {"organ": 1}, 1, 150],
 	["PULL ONE APART IN THE RIP RIG", "rigged", {}, 1, 120],
 ]
 
@@ -76,6 +77,8 @@ static func fits(j: Array, kind: String, info: Dictionary) -> bool:
 		return false
 	var w: Dictionary = j[2]
 	if w.has("part") and int(info.get("part", -1)) != int(w["part"]):
+		return false
+	if w.has("organ") and int(info.get("organ", -1)) != int(w["organ"]):
 		return false
 	if w.has("arm") and int(info.get("part", 0)) < 3:
 		return false

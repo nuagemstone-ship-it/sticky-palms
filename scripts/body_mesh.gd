@@ -16,6 +16,7 @@ static var _sh: Dictionary = {}
 var coat: ShaderMaterial
 var flesh: MeshInstance3D            ## the dark inside, only drawn once you can see into the body
 var bones: MeshInstance3D            ## the skeleton, same
+var guts: MeshInstance3D             ## the organs that are still inside
 var opened: bool = false
 var _mats: Array[ShaderMaterial] = []
 var _all: Array[ShaderMaterial] = []
@@ -157,6 +158,25 @@ func wear(skin_: ArrayMesh, bones_: ArrayMesh) -> void:
 		wear_bones(bones_)
 
 
+## Which organs are still inside. null = none.
+func wear_guts(m: ArrayMesh) -> void:
+	if guts == null:
+		if m == null:
+			return
+		guts = MeshInstance3D.new()
+		var mat: ShaderMaterial = _mat("skeleton")
+		mat.set_shader_parameter("soft", 1.0)
+		guts.material_override = mat
+		guts.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		guts.custom_aabb = custom_aabb
+		add_child(guts)
+		_mats.append(mat)
+		_send_marks()
+		show_pose()
+	guts.mesh = m
+	guts.visible = m != null
+
+
 func wear_bones(bones_: ArrayMesh) -> void:
 	_own_bones = bones_
 	if bones != null:
@@ -242,3 +262,5 @@ func fit(lo: Vector3, hi: Vector3) -> void:
 	if flesh != null:
 		flesh.custom_aabb = custom_aabb
 		bones.custom_aabb = custom_aabb
+		if guts != null:
+			guts.custom_aabb = custom_aabb
