@@ -1202,7 +1202,8 @@ func _feel_impacts(dt: float) -> void:
 		_was[b] = v
 	if top > peak:
 		peak = top
-		flight_from = middle()
+	if not holders.is_empty():
+		flight_from = middle()             # a throw starts where the hand lets go
 	if moving < 0.25:
 		_calm += dt
 		if _calm > 0.5:
@@ -1214,6 +1215,12 @@ func _feel_impacts(dt: float) -> void:
 		_thud = 0.16
 		var at: Vector3 = parts[where].global_position
 		Sfx.play("thud", at, clampf(-16.0 + worst * 1.6, -14.0, 3.0), 0.12)
+		var far: float = Vector2(at.x - flight_from.x, at.z - flight_from.z).length()
+		if far > 12.0 and not piece:
+			Game.record("throw", far)
+			Game.tell("throw", {"far": far, "dummy": self, "at": at})
+			give_points("%d M FLIGHT" % roundi(far), roundi(far * 0.9), at)
+		flight_from = middle()
 		if worst > 4.5:
 			knock(1.0 + worst * 0.2)
 			Fx.dust(at + Vector3.DOWN * 0.1, clampf(worst * 0.12, 0.4, 1.6))
@@ -1240,12 +1247,6 @@ func _feel_impacts(dt: float) -> void:
 							tear(j, Vector3(randf_range(-1, 1), 1, randf_range(-1, 1)) * 5.0, "TORN OFF")
 			if fell > 3.0:
 				peak = top
-			var far: float = Vector2(at.x - flight_from.x, at.z - flight_from.z).length()
-			if far > 12.0 and not piece:
-				Game.record("throw", far)
-				Game.tell("throw", {"far": far, "dummy": self, "at": at})
-				give_points("%d M FLIGHT" % roundi(far), roundi(far * 1.2), at)
-				flight_from = at
 
 
 # --- looks --------------------------------------------------------------------------

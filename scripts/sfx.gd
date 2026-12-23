@@ -24,6 +24,12 @@ func _ready() -> void:
 			if not _lib.has(n):
 				_lib[n] = []
 			_lib[n].append(load("res://audio/" + f))
+	# guns may be louder than everything else without ever crackling
+	var lim: AudioEffectHardLimiter = AudioEffectHardLimiter.new()
+	lim.pre_gain_db = 3.5
+	lim.ceiling_db = -0.6
+	lim.release = 0.16
+	AudioServer.add_bus_effect(0, lim)
 	for i: int in VOICES:
 		var p: AudioStreamPlayer3D = AudioStreamPlayer3D.new()
 		p.unit_size = 5.0
@@ -61,7 +67,9 @@ func play(n: String, at: Vector3, db: float = 0.0, wander: float = 0.06, pitch: 
 		_next = (_next + 1) % VOICES
 	p.stream = list[randi() % list.size()]
 	p.global_position = at
+	# close by it is exactly this loud. Without the cap everything in your hands would be as loud as a gun.
 	p.volume_db = db
+	p.max_db = clampf(db, -24.0, 6.0)
 	p.pitch_scale = maxf(0.05, pitch * randf_range(1.0 - wander, 1.0 + wander) * lerpf(0.45, 1.0, clampf(Engine.time_scale, 0.0, 1.0)))
 	p.play()
 
@@ -93,4 +101,5 @@ func loop(key: String, n: String, on: Node3D, loud: float, pitch: float = 1.0) -
 		p.play()
 		_loops[key] = p
 	p.volume_db = linear_to_db(loud)
+	p.max_db = clampf(p.volume_db, -24.0, 6.0)
 	p.pitch_scale = maxf(0.05, pitch)

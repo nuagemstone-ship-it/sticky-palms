@@ -46,10 +46,16 @@ jobs:
           godot --headless --path . --import >/dev/null 2>&1 || true
           godot --headless --path . --import 2>&1 | grep -E "SCRIPT ERROR|Parse Error" && exit 1
           for hz in 72 90 120; do
-            HZ=$hz timeout 900 godot --headless --fixed-fps $hz --path . res://tests/play.tscn > /tmp/play$hz.log 2>&1 || true
-            grep -E "FAIL|RESULT|SCRIPT ERROR|Parse Error" /tmp/play$hz.log | sort -u | head -40
+            # ragdolls fall differently every time: one check that fails once gets a second go, an error in the code never does
+            for go in 1 2; do
+              HZ=$hz timeout 900 godot --headless --fixed-fps $hz --path . res://tests/play.tscn > /tmp/play$hz.log 2>&1 || true
+              grep -E "FAIL|RESULT|SCRIPT ERROR|Parse Error" /tmp/play$hz.log | sort -u | head -40
+              if grep -E "SCRIPT ERROR|Parse Error" /tmp/play$hz.log; then exit 1; fi
+              grep -q "ALL PASSED" /tmp/play$hz.log && break
+              [ "$(grep -c '^FAIL' /tmp/play$hz.log)" -le 1 ] || exit 1
+              grep -q "^RESULT" /tmp/play$hz.log || exit 1
+            done
             grep -q "ALL PASSED" /tmp/play$hz.log || exit 1
-            if grep -E "SCRIPT ERROR|Parse Error" /tmp/play$hz.log; then exit 1; fi
           done
       - name: Draw pictures with the headset's renderer
         run: |

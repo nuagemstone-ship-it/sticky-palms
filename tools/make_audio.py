@@ -42,7 +42,34 @@ def click(f, q, s=0.02):
 def room(x, s, dark, wet, pre=0.0):
     ir = noise(s) * env(int(SR * s), 0.001, s) ; ir = lp(ir, dark); ir /= np.sqrt((ir ** 2).sum())
     w = fftconvolve(x, ir); return mix((x, 0, 1.0), (w, pre, wet))
+def heard(x):
+    """How loud the small speakers of a headset play this (loudest 50 ms, dB): they do almost nothing under 200 Hz."""
+    y = hp(x, 200, 3); w = int(SR * 0.05); y = np.pad(y, (0, w))
+    return 20 * np.log10(np.sqrt(np.convolve(y ** 2, np.ones(w) / w, "valid").max()) + 1e-9)
+def punch(x, want):
+    """Deep thumps get overtones in the range small speakers can play, so the weight is still heard on them."""
+    x = x / np.abs(x).max()
+    if heard(x * 0.9) >= want:
+        return x
+    deep = lp(x, 170, 2); deep = deep / (np.abs(deep).max() + 1e-9)
+    over = np.tanh(deep * 5.0) - 0.45 * np.abs(np.tanh(deep * 3.0))          # odd and even overtones
+    over = bp(over, 190, 900, 2)
+    more = bp(x, 190, 2600, 2)
+    over = over / (np.abs(over).max() + 1e-9) + 0.8 * more / (np.abs(more).max() + 1e-9)
+    best = x
+    for g in np.linspace(0.1, 2.4, 24):
+        y = np.tanh((x * 0.8 + over * g) * 1.25); y = y / np.abs(y).max(); best = y
+        if heard(y * 0.9) >= want:
+            break
+    return best
+WANT = {"shot_shotgun": -9.0, "shot_rifle": -9.5, "shot_revolver": -9.5, "shot_pistol": -10.5, "shot_launcher": -11.0, "boom": -9.0, "shot_smg": -11.5,
+    "hit_deep": -12.5, "smack": -11.5, "thud": -13.0, "stab": -13.0, "press_hit": -9.5, "wreck_hit": -9.0, "crash": -9.0, "force_shoot": -11.0, "force_on": -15.0,
+    "clank_flesh": -16.0, "grab_body": -17.0, "take_flesh": -20.0, "spawn": -14.0, "no": -16.0, "lift_stop": -17.0, "step": -19.0, "slow_in": -15.0, "slow_out": -16.0}
 def save(name, x, peak=0.89, fade=0.012, trim=True):
+    x = np.asarray(x, float)
+    for k, v in WANT.items():
+        if name.startswith(k):
+            x = punch(hp(x, 24), v)
     x = hp(np.asarray(x, float), 24)
     if trim:
         e = np.abs(x) > np.abs(x).max() * 0.0012
