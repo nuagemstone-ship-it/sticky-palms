@@ -24,7 +24,7 @@ void vertex() {
 	}
 	wpos = p;
 	wn = normalize(bone(a, vec4(NORMAL, 0.0)));
-	VERTEX = (inverse(MODEL_MATRIX) * vec4(p, 1.0)).xyz;
+	VERTEX = p;        // these meshes always sit at the origin
 }
 
 void fragment() {

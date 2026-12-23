@@ -24,6 +24,7 @@
 - `tools/blender/*.py` (needs `pip install bpy scipy`) write `.mdl/*.mdl`, `godot --headless -s tools/import_models.gd` turns them into `models/*.res`. Sounds: `tools/make_audio.py`.
 - `dummy.gd` ragdoll (joints straight on the physics server, so a joint can be made in any pose), `flesh.gd` real mesh cutting, `body_mesh.gd` + `shaders/skin.gdshaderinc` draw a body from 15 bone poses in one go.
 - `item.gd` everything you hold; `gun.gd`, `shots.gd`, `blade.gd`, `gadget.gd`, `force.gd`; numbers in `arms.gd`.
+- `pace.gd` measures the real frame rate (shown on the settings board) and gives up small things if it drops.
 - `yard.gd` places everything; `jobs.gd` is the loop.
 - Custom vertex data must be floats: byte formats arrive with only one number in the Compatibility renderer.
 - Before a push: `tests/play.tscn` at HZ=72, 90 and 120 (`--fixed-fps` the same), then `tests/shots.tscn` and look at the pictures.

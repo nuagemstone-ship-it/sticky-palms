@@ -489,3 +489,23 @@ func torn() -> void:
 	from(Vector3(-0.20, 0.62, 12.8), Vector3(0.0, 0.42, 12.0), 34)
 	await frames(8)
 	await snap("open")
+
+
+func wound() -> void:
+	main.yard.clear()
+	var l: Array[Dummy] = []
+	for i: int in 3:
+		var d: Dummy = Dummy.make(Transform3D(Basis(Vector3.UP, PI), Vector3(-1.1 + i * 1.1, 0.02, 12.0)), Dummy.STAND)
+		main.yard.add_child(d)
+		l.append(d)
+	await frames(60)
+	for i: int in 3:
+		var b: int = [1, 2, 3][i]
+		var spot: Vector3 = l[i].parts[b].global_transform * [Vector3(-0.04, -0.03, -0.1), Vector3(0.06, 0.05, -0.13), Vector3(0, 0, -0.05)][i]
+		l[i].shot(b, spot, Vector3(0, 0, -1), 1.5, 0.007, 0.14)
+	l[2].tear(4)
+	from(Vector3(0, 0.75, 14.2), Vector3(0, 0.3, 12), 46)
+	await frames(50)
+	await snap("wound1")
+	await frames(230)
+	await snap("wound2")

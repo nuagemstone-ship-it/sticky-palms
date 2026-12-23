@@ -19,10 +19,11 @@ vec3 skinned(vec3 v, vec4 w, vec3 centre) {
 	return c + (p - c) * mix(1.0, max(thin, 0.16), mid);
 }
 
-// Keeps a point where it is on the picture, but sorts it as if it were `by` metres closer to you.
-vec4 nearer(mat4 proj, vec3 view, float by) {
+// Keeps a point where it is on the picture, but sorts it as if it were up to `by` metres closer to you.
+// Right in front of the eyes it moves less, `less` keeps the skin behind the bones there.
+vec4 nearer(mat4 proj, vec3 view, float by, float less) {
 	vec4 a = proj * vec4(view, 1.0);
-	float l = length(view);
-	vec4 b = proj * vec4(view * max(0.2, 1.0 - by / max(l, 0.001)), 1.0);
+	float l = max(length(view), 0.001);
+	vec4 b = proj * vec4(view * (1.0 - clamp(l * 0.5 - less, 0.0, by) / l), 1.0);
 	return vec4(a.xy, b.z / b.w * a.w, a.w);
 }

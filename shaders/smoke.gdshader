@@ -13,7 +13,7 @@ void vertex() {
 	seed = fract(c.x * 3.1 + c.z * 7.7);
 	wpos = c + (r * VERTEX.x + u * VERTEX.y) * s;
 	col = INSTANCE_CUSTOM;
-	VERTEX = (inverse(MODEL_MATRIX) * vec4(wpos, 1.0)).xyz;
+	VERTEX = back(MODEL_MATRIX, wpos - MODEL_MATRIX[3].xyz);
 }
 void fragment() {
 	vec2 p = UV * 2.0 - 1.0;

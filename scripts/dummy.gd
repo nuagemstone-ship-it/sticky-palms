@@ -59,6 +59,10 @@ var _step: float = 0.0
 var _goal: Vector3 = Vector3.ZERO
 var _stag: Vector3 = Vector3.ZERO
 var _hop: float = 0.0
+var _wound: int = -1               ## the part whose wound a hand is pressed on
+var _sore_at: Vector3 = Vector3.ZERO
+var _sore_t: float = 0.0
+var _sore_side: int = 1
 var _flash: float = 0.0
 var _creak: float = 0.0
 var _side: int = -1                ## which half of a cut chest or head this piece has
@@ -249,7 +253,7 @@ func _connect(b: int) -> void:
 		f = Basis(d, z.cross(d).normalized(), z)
 		PhysicsServer3D.joint_make_hinge(j, parts[p].get_rid(), Transform3D(f, at - _rest[p]), parts[b].get_rid(), Transform3D(f, at - _rest[b]))
 		PhysicsServer3D.hinge_joint_set_flag(j, PhysicsServer3D.HINGE_JOINT_FLAG_USE_LIMIT, true)
-		PhysicsServer3D.hinge_joint_set_param(j, PhysicsServer3D.HINGE_JOINT_LIMIT_LOWER, deg_to_rad(-135.0))
+		PhysicsServer3D.hinge_joint_set_param(j, PhysicsServer3D.HINGE_JOINT_LIMIT_LOWER, deg_to_rad(-150.0))
 		PhysicsServer3D.hinge_joint_set_param(j, PhysicsServer3D.HINGE_JOINT_LIMIT_UPPER, deg_to_rad(6.0))
 	else:
 		var x: Vector3 = Vector3.UP if b < 3 else BodyMesh.dir(-1 if b < 6 else 1)
@@ -257,7 +261,7 @@ func _connect(b: int) -> void:
 		f = Basis(x, y, x.cross(y).normalized())
 		PhysicsServer3D.joint_make_cone_twist(j, parts[p].get_rid(), Transform3D(f, at - _rest[p]), parts[b].get_rid(), Transform3D(f, at - _rest[b]))
 		var swing: float = [0.0, 32.0, 48.0, 100.0, 115.0, 55.0, 100.0, 115.0, 55.0][b]
-		var twist: float = [0.0, 28.0, 65.0, 60.0, 80.0, 40.0, 60.0, 80.0, 40.0][b]
+		var twist: float = [0.0, 28.0, 65.0, 100.0, 80.0, 40.0, 100.0, 80.0, 40.0][b]
 		if loose:
 			swing = maxf(swing, 95.0 if b < 3 else 125.0)
 			twist = 100.0
@@ -334,6 +338,7 @@ func tear(b: int, kick: Vector3 = Vector3.ZERO, how: String = "RIPPED OFF") -> v
 	give_points(NAMES[b] + " " + how, 25 + int(was * 30.0), c)
 	_lose(0.9 if b == 2 else (0.8 if b == 1 else 0.22))
 	knock(3.0)
+	_press_on(PARENT[b], j)
 	Fx.shock(at, 1.0)
 
 
@@ -412,6 +417,7 @@ func shot(b: int, at: Vector3, dir: Vector3, kick: float, hole: float, hurt: flo
 	_soreness(b, r, hurt, at, dir)
 	_reel(dir * kick, hurt * VITAL[b] * 2.4, b)
 	_lose(hurt * VITAL[b])
+	_press_on(b, r)
 	_near_joint(b, at, hurt, dir * kick, "SHOT OFF")
 	Game.tell("shot", {"part": b, "dummy": self, "at": at})
 	give_points("HEADSHOT" if b == 2 else "HIT", 10 if b == 2 else 4, at)
@@ -580,6 +586,41 @@ func _reel(push: Vector3, much: float, _b: int) -> void:
 	brace = maxf(0.0, brace - much)
 	if brace < 0.22:
 		knock(2.0 + much * 2.0)
+
+
+## A free hand goes to the fresh wound and stays on it for a while.
+func _press_on(b: int, r: Vector3) -> void:
+	if parts[b] == null or (b > 2 and not _usable(b)):
+		return
+	var side: int = -1 if r.x < 0.0 else 1
+	if b > 2:
+		side = 1 if b < 6 else -1            # the other hand
+	elif not _usable(5 if side < 0 else 8) or (r.distance_to(BodyMesh.shoulder(side)) < 0.17 and _usable(8 if side < 0 else 5)):
+		side = -side
+	if not _usable(5 if side < 0 else 8) or (b < 3 and r.z > 0.05):
+		return
+	_wound = b
+	_sore_at = r
+	_sore_side = side
+	_sore_t = randf_range(3.0, 5.0)
+
+
+## The hand is pulled onto the wound, the arm follows it.
+func _press(hand: int) -> void:
+	var side: int = -1 if hand < 6 else 1
+	var h: RigidBody3D = parts[hand]
+	var w: RigidBody3D = parts[_wound]
+	var out: Vector3 = Vector3(_sore_at.x, 0.0, minf(_sore_at.z, -0.02)).normalized() if _wound < 3 else Vector3.ZERO
+	var spot: Vector3 = w.global_transform * ((_sore_at + out * 0.030) * size - _rest[_wound])
+	var palm_: Vector3 = h.global_transform * (BodyMesh.on_arm(side, BodyMesh.PALM) * size - _rest[hand])
+	# to the other arm it goes round the front of the chest, not through it
+	var chest: Transform3D = parts[1].global_transform
+	if _wound > 2 and (chest.affine_inverse() * palm_).x * side > -0.01:
+		spot = chest * (Vector3(-0.06 * side, -0.02, -0.21) * size)
+	var v: Vector3 = (spot - palm_).limit_length(0.30) * 11.0
+	h.linear_velocity = h.linear_velocity.lerp(w.linear_velocity + v, 0.34)
+	for b: int in [hand - 1, hand - 2]:
+		parts[b].angular_velocity *= 0.90
 
 
 func knock(secs: float) -> void:
@@ -948,6 +989,7 @@ func _physics_process(dt: float) -> void:
 	_pull(dt)
 	_springs(dt)
 	if mode != LIMP and ko <= 0.0 and life > 0.0 and linked(0, 1):
+		_sore_t -= dt
 		_muscles(dt)
 		brace = minf(1.0, brace + dt * 0.22)
 	_feel_impacts(dt)
@@ -1091,6 +1133,9 @@ func _muscles(dt: float) -> void:
 		var b: int = 3 if side < 0 else 6
 		if parts[b] == null or not _usable(b):
 			continue
+		if _sore_t > 0.0 and side == _sore_side and parts[_wound] != null and _usable(b + 2):
+			_press(b + 2)
+			continue
 		var fling_: float = minf(_stag.length(), 1.6)
 		var fwd: float = 0.35 + swing * side * 0.9 if mode == WALK else 0.30
 		var arm: Basis = y * Basis(Vector3.RIGHT, fwd + fling_ * 0.5) * Basis(Vector3.BACK, (0.42 + fling_ * 0.55) * side)
@@ -1110,7 +1155,7 @@ func _turn(b: int, to: Basis, s: float, _dt: float) -> void:
 		q = -q
 	var ang: float = q.get_angle()
 	var w: Vector3 = q.get_axis() * minf(ang * (22.0 if b < 3 else 11.0), 9.0) if ang > 0.004 else Vector3.ZERO
-	r.angular_velocity = r.angular_velocity.lerp(w, MUSCLE[b] * s)
+	r.angular_velocity = r.angular_velocity.lerp(w, minf(MUSCLE[b] * s, 0.8))
 
 
 func _walk(dt: float) -> void:

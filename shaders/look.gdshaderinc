@@ -49,3 +49,8 @@ vec3 flash_light(vec3 p, vec3 n) {
 	float facing = dot(n, to) / sqrt(d2 + 0.01) * 0.5 + 0.5;
 	return min(vec3(1.0, 0.72, 0.38) * flash_at.w * facing * 0.42 / (1.0 + d2 * 1.6), vec3(1.5));
 }
+
+// From the world back into a turned and scaled object, without a full matrix inverse.
+vec3 back(mat4 m, vec3 v) {
+	return vec3(dot(m[0].xyz, v) / dot(m[0].xyz, m[0].xyz), dot(m[1].xyz, v) / dot(m[1].xyz, m[1].xyz), dot(m[2].xyz, v) / dot(m[2].xyz, m[2].xyz));
+}

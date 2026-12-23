@@ -117,7 +117,7 @@ func _make(mesh: Mesh, n: int, shader: String) -> MultiMesh:
 static func puff(at: Vector3, dir: Vector3, n: int, color: Color, size: float, speed: float, glow: float = 0.0, life: float = 0.7) -> void:
 	if me == null:
 		return
-	for i: int in n:
+	for i: int in ceili(n * Pace.bits):
 		if me._bits.size() >= BITS:
 			me._bits.pop_front()
 		var v: Vector3 = (dir.normalized() * randf_range(0.4, 1.1) + Vector3(randf_range(-1, 1), randf_range(-0.6, 1), randf_range(-1, 1)) * 0.65) * speed

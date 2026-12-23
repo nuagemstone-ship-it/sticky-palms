@@ -17,6 +17,7 @@ func _ready() -> void:
 		xr.connect("pose_recentered", func() -> void: player.go_home())
 		xr.connect("session_visible", Game.save_game)
 	add_child(Fx.new())
+	add_child(Pace.new())
 	yard = Yard.new()
 	add_child(yard)
 	player = Player.new()

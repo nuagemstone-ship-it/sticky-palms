@@ -5,6 +5,8 @@ extends Node3D
 const ROWS: Array = [["SPEED", "speed"], ["JUMP", "jump"], ["GRAVITY", "gravity"], ["GUN ANGLE", "tilt"]]
 var _dots: Dictionary = {}
 var _extra: Array[Label3D] = []
+var _rate: Label3D
+var _wait: float = 0.0
 
 
 func _ready() -> void:
@@ -42,8 +44,18 @@ func _ready() -> void:
 		b.pressed.connect(acts[i])
 		var l: Label3D = _text("", Vector3(x[i] + 0.10, 0.74, 0.055), 0.066)
 		_extra.append(l)
+	_rate = _text("", Vector3(0.93, 1.99, 0.055), 0.060)
 	Game.changed.connect(_show)
 	_show()
+
+
+## The real picture rate, so problems on the headset can be seen without any tools.
+func _process(dt: float) -> void:
+	_wait -= dt
+	if _wait > 0.0:
+		return
+	_wait = 1.0
+	_rate.text = "FPS %d\nLOWEST %d%s" % [roundi(Pace.now), roundi(Pace.low), ["", "  (-)", "  (--)"][Pace.cut]] if Pace.now > 0.0 else "FPS"
 
 
 func _text(s: String, at: Vector3, h: float) -> Label3D:

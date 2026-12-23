@@ -17,8 +17,8 @@ void vertex() {
 	wpos = bone(a, vec4(VERTEX, 1.0));
 	wn = normalize(bone(a, vec4(NORMAL, 0.0)));
 	broken = joints[a].z;
-	VERTEX = (inverse(MODEL_MATRIX) * vec4(wpos, 1.0)).xyz;
-	POSITION = nearer(PROJECTION_MATRIX, (VIEW_MATRIX * vec4(wpos, 1.0)).xyz, xray * 0.62);
+	VERTEX = wpos;        // these meshes always sit at the origin
+	POSITION = nearer(PROJECTION_MATRIX, (VIEW_MATRIX * vec4(wpos, 1.0)).xyz, xray * 0.62, 0.0);
 }
 
 void fragment() {

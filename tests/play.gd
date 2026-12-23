@@ -21,7 +21,7 @@ func _ready() -> void:
 	start(hz)
 	await frames(10)
 	var only: String = OS.get_environment("ONLY")
-	for n: String in ["moving", "climbing", "dummies", "pistol", "loading", "ripping", "cutting", "reactions", "organs", "xray", "yard", "machines", "saving"]:
+	for n: String in ["moving", "climbing", "dummies", "pistol", "loading", "ripping", "cutting", "reactions", "organs", "pace", "xray", "yard", "machines", "saving"]:
 		if (only == "" or only.split(",").has(n)) and has_method("t_" + n):
 			print("== ", n, " at ", hz, " Hz")
 			await call("t_" + n)
@@ -240,7 +240,7 @@ func t_dummies() -> void:
 	d = await dummy(Vector3(0, 0, 8), Dummy.WALK)
 	a = d.middle()
 	var far: float = 0.0
-	for i: int in hz * 6:
+	for i: int in hz * 5:
 		await get_tree().physics_frame
 		far = maxf(far, d.middle().distance_to(a))
 	check("a walking dummy gets somewhere", far > 1.2, "%.2f m" % far)
@@ -566,6 +566,22 @@ func t_reactions() -> void:
 	await frames(hz)
 	check("a broken arm hangs loose", not d._usable(3) and d.bone[3] <= 0.0 and d.state[3] == Dummy.ON)
 	check("a broken bone is marked for the x-ray", d.look.joints[3].z == 1.0)
+	# a free hand goes to the wound
+	var near: Array[float] = []
+	for x: Array in [[1, Vector3(-0.05, 0.02, -0.1)], [1, Vector3(0.06, -0.05, -0.1)], [3, Vector3(0, 0, -0.05)], [2, Vector3(0.05, 0.05, -0.13)]]:
+		d = await dummy(Vector3(0, 0, 12.0))
+		await frames(hz)
+		var spot: Vector3 = d.parts[x[0]].global_transform * (x[1] as Vector3)
+		d.shot(x[0], spot, Vector3(0, 0, 1), 1.2, 0.006, 0.12)
+		var r: Vector3 = d.rest_point(x[0], spot)
+		var best: float = 9.0
+		for i: int in hz * 2:
+			await frames(1)
+			var hand: int = 5 if d._sore_side < 0 else 8
+			var palm: Vector3 = d.parts[hand].global_transform * (BodyMesh.on_arm(d._sore_side, BodyMesh.PALM) - Dummy.rest_centre(hand))
+			best = minf(best, palm.distance_to(d.parts[x[0]].global_transform * (r - Dummy.rest_centre(x[0]))))
+		near.append(snappedf(best, 0.001))
+	check("a hand is pressed on the wound", near.max() < 0.20, "%s m away" % [near])
 	# a strong gun goes on into the next one
 	main.yard.clear()
 	await frames(2)
@@ -854,6 +870,26 @@ func t_saving() -> void:
 	for i: int in 3:
 		Game.tell("shot", {"part": 2})
 	check("a job brings points and makes room for a new one", Game.points >= p0 + 60 and j.now[0] != 0 and j.now.size() == 3)
+
+
+## If the headset cannot keep up, small things are given up, one step at a time.
+func t_pace() -> void:
+	var p: Pace = Pace.new()
+	add_child(p)
+	p.set_process(false)
+	for i: int in hz * 20:
+		p.feed(1.0 / hz)
+	check("a steady picture rate changes nothing", Pace.cut == 0 and absf(Pace.now - hz) < 1.0, "%.1f" % Pace.now)
+	for i: int in hz * 3:
+		p.feed(1.0 / (hz * 0.8))
+	check("a slow headset gives up small things first", Pace.cut == 1 and Pace.bits < 1.0 and Pace.low < hz * 0.9, "lowest %.1f" % Pace.low)
+	for i: int in hz * 30:
+		p.feed(1.0 / hz)
+	check("and then leaves it alone", Pace.cut == 1)
+	p.free()
+	Pace.cut = 0
+	Pace.bits = 1.0
+	Pace.spare = 0
 
 
 func t_organs() -> void:

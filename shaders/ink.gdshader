@@ -11,7 +11,7 @@ void vertex() {
 	float d = distance(p, CAMERA_POSITION_WORLD);
 	p += n * min(0.0011 + 0.0017 * d, 0.045) * wide;
 	wpos = p;
-	VERTEX = (inverse(MODEL_MATRIX) * vec4(p, 1.0)).xyz;
+	VERTEX = back(MODEL_MATRIX, p - MODEL_MATRIX[3].xyz);
 }
 
 void fragment() {

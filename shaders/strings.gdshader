@@ -51,7 +51,7 @@ void vertex() {
 	p += n * w;
 	wpos = p;
 	wn = n;
-	VERTEX = (inverse(MODEL_MATRIX) * vec4(p, 1.0)).xyz;
+	VERTEX = p;        // these meshes always sit at the origin
 }
 
 void fragment() {

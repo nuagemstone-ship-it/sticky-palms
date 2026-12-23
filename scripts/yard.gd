@@ -245,7 +245,7 @@ func _physics_process(dt: float) -> void:
 					roof_dummy()
 				else:
 					spawn(1)
-	while pieces > PIECES and _remove_oldest(true):
+	while pieces > PIECES - Pace.spare and _remove_oldest(true):
 		pieces -= 1
 
 
@@ -255,9 +255,9 @@ func _sweep_up() -> void:
 	for i: Item in Item.all:
 		if not i.stock and i.state == Item.LOOSE and not i.freeze and not i.is_queued_for_deletion():
 			loose.append(i)
-	if loose.size() > 22:
+	if loose.size() > 22 - Pace.spare * 2:
 		loose.sort_custom(func(a: Item, b: Item) -> bool: return a.idle > b.idle)
-		for i: int in loose.size() - 22:
+		for i: int in loose.size() - 22 + Pace.spare * 2:
 			loose[i].queue_free()
 
 

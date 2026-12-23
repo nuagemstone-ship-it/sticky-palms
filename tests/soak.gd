@@ -15,16 +15,21 @@ func _ready() -> void:
 	var guns: Array[String] = ["pistol", "revolver", "smg", "shotgun", "rifle", "nailgun", "launcher"]
 	var g: Item = null
 	var acts: Dictionary = {}
+	var cost: Dictionary = {}          # action -> the slowest picture right after it
+	var last: int = -1
 	for f: int in secs * 72:
 		var t: int = Time.get_ticks_usec()
 		await get_tree().process_frame
 		var ms: float = (Time.get_ticks_usec() - t) / 1000.0
 		worst = maxf(worst, ms)
 		slow += int(ms > 10.0)
+		if last >= 0 and f % 9 < 4:
+			(cost.get_or_add(last, []) as Array).append(ms)
 		if f % 9 != 0:
 			continue
 		var a: int = randi() % 26
 		acts[a] = int(acts.get(a, 0)) + 1
+		last = a
 		var d: Dummy = Dummy.all[randi() % Dummy.all.size()] if not Dummy.all.is_empty() else null
 		if d != null and (not is_instance_valid(d) or d.is_queued_for_deletion()):
 			d = null
@@ -90,6 +95,11 @@ func _ready() -> void:
 					m._cart_on = true
 			24: Game.set_xray(not Game.xray)
 			25: pl.set_slow(not pl.slow)
+	if OS.get_environment("COST") != "":
+		for a: int in cost:
+			var l: Array = cost[a]
+			l.sort()
+			print("action %d: middle %.1f ms, 90%% %.1f, most %.1f" % [a, l[l.size() / 2], l[int(l.size() * 0.9)], l[-1]])
 	Game.set_xray(false)
 	pl.set_slow(false)
 	pl.paws[0].empty()

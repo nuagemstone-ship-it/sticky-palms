@@ -23,9 +23,9 @@ void vertex() {
 	rv = vec3(bones[a * 3].x * v.x + bones[a * 3 + 1].x * v.y + bones[a * 3 + 2].x * v.z,
 		bones[a * 3].y * v.x + bones[a * 3 + 1].y * v.y + bones[a * 3 + 2].y * v.z,
 		bones[a * 3].z * v.x + bones[a * 3 + 1].z * v.y + bones[a * 3 + 2].z * v.z);
-	VERTEX = (inverse(MODEL_MATRIX) * vec4(p, 1.0)).xyz;
+	VERTEX = p;        // these meshes always sit at the origin
 #ifdef OPEN
-	POSITION = nearer(PROJECTION_MATRIX, (VIEW_MATRIX * vec4(p, 1.0)).xyz, xray * 0.30);
+	POSITION = nearer(PROJECTION_MATRIX, (VIEW_MATRIX * vec4(p, 1.0)).xyz, xray * 0.30, 0.08);
 #endif
 }
 
