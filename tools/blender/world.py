@@ -48,6 +48,7 @@ def ground(m):
     pts = sorted(set(pts))
     A = np.array(pts)
     warm, cool, worn, light = (np.array(rgb(c)) for c in (SAND, "#978776", PAD, "#c9b697"))
+    shade = {}
     def tone(x, z):
         w = wobble(x, z)
         c = warm * (1 - max(0, w)) + light * max(0, w) if w > 0 else warm * (1 + w) + cool * -w
@@ -55,7 +56,7 @@ def ground(m):
             d = math.hypot(x - cx, z - cz) + 1.6 * wobble(x * 2.3 + cx, z * 2.3)
             f = k * max(0.0, min(1.0, (rad - d) / 2.2))
             c = c * (1 - f) + worn * f
-        return tuple(np.clip(c * rng.uniform(0.945, 1.055), 0, 1))
+        return tuple(float(v) for v in np.clip(c * shade.setdefault((round(x, 3), round(z, 3)), rng.uniform(0.955, 1.045)), 0, 1))
     for t in Delaunay(A).simplices:
         p = [A[k] for k in t]
         ar = (p[1][0] - p[0][0]) * (p[2][1] - p[0][1]) - (p[2][0] - p[0][0]) * (p[1][1] - p[0][1])
@@ -63,8 +64,8 @@ def ground(m):
             continue
         if ar > 0:
             p = [p[0], p[2], p[1]]
-        mx, mz = sum(q[0] for q in p) / 3, sum(q[1] for q in p) / 3
-        m.tris.append(([(float(q[0]), 0.0, float(q[1])) for q in p], tone(mx, mz), 0.0, 0.0, None))
+        # a colour for every corner, not for every facet: the ground must not show straight lines
+        m.tris.append(([(float(q[0]), 0.0, float(q[1])) for q in p], tuple(tone(float(q[0]), float(q[1])) for q in p), 0.0, 0.0, None))
     # the edge of the plate
     m.box((X1 - X0 + 0.6, 0.5, Z1 - Z0 + 0.6), ((X0 + X1) / 2, -0.262, (Z0 + Z1) / 2), CONC, 0.06, cuts=3)
     m.box((X1 - X0 - 6, 3.5, Z1 - Z0 - 6), ((X0 + X1) / 2, -2.2, (Z0 + Z1) / 2), ROOF, 0.4, cuts=2, r=(0, 0, 0))
@@ -434,6 +435,7 @@ def bake(models):
         for t in m.tris:
             k = len(P); P.extend(t[0]); idx.append((k, k + 1, k + 2))
     tree = BVHTree.FromPolygons(P, idx)
+    soft = {}
     for m in models:
         out = []
         for t in m.tris:
@@ -442,6 +444,14 @@ def bake(models):
             if n.length < 1e-10:
                 out.append(t); continue
             n.normalize()
+            if isinstance(t[1][0], tuple):          # the ground: soft shadows from corner to corner
+                q = []
+                for p in a:
+                    key = (round(p.x, 3), round(p.z, 3))
+                    if key not in soft:
+                        soft[key] = sum(tree.ray_cast(p + n * 0.03 + Vector((math.cos(k * 2.4) * 0.07 * k, 0, math.sin(k * 2.4) * 0.07 * k)), SUN, 90.0)[0] is None for k in range(9)) / 9
+                    q.append(soft[key])
+                out.append((t[0], t[1], t[2], tuple(q), t[4])); continue
             s = 0
             if n.dot(SUN) > 0:
                 for w in ((1/3, 1/3, 1/3), (.7, .15, .15), (.15, .7, .15), (.15, .15, .7), (.5, .5, 0), (0, .5, .5), (.5, 0, .5)):

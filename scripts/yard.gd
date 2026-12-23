@@ -356,3 +356,31 @@ func _boards() -> void:
 	add_child(b)
 	b.position = Vector3(-10.6, 0, 6.6)
 	b.rotation.y = 1.05
+	_controls()
+
+
+const CONTROLS: Array = [
+	["PUSH OFF THE GROUND", "MOVE AND JUMP"], ["GRIP", "HOLD, CLIMB, PULL APART"], ["TRIGGER", "SHOOT, PULL THE PIN"],
+	["A / X", "DROP THE MAGAZINE"], ["GRIP AT YOUR BELLY", "NEW MAGAZINE"], ["LET GO AT HIP / SHOULDER", "PUT A WEAPON AWAY"],
+	["TAP B", "SLOW MOTION"], ["LEFT WRIST OR TAP Y", "X-RAY"], ["HOLD B OR Y", "BACK TO THE START"]]
+
+
+## What every button does, right where you start.
+func _controls() -> void:
+	var s: StaticBody3D = StaticBody3D.new()
+	s.collision_layer = 1
+	s.collision_mask = 0
+	s.add_child(Mat.node("board"))
+	Mat.collide(s, "board")
+	add_child(s)
+	s.position = Vector3(-5.6, 0, 12.9)
+	s.rotation.y = 1.20
+	for k: int in 2:                 # two texts, not eighteen: every text is something more to draw
+		var l: Label3D = Mat.text("\n".join(CONTROLS.map(func(r: Array) -> String: return r[k])), 0.072)
+		l.line_spacing = 46.0
+		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT if k == 0 else HORIZONTAL_ALIGNMENT_LEFT
+		l.position = Vector3(-0.05 if k == 0 else 0.07, 1.365, 0.055)
+		l.visibility_range_end = 14.0
+		if k == 0:
+			l.modulate = Color(0.93, 0.66, 0.30)
+		s.add_child(l)

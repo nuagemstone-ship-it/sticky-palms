@@ -9,7 +9,7 @@
 - **Reactions**: hits push the exact part. Broken arms hang loose. Dummies stagger, try to stay up, then fall.
 - **Guns and sound**: realistic sizes, dark metal and wood, strong recoil, flash, smoke, casings, loading by hand. Loud shots with echo, deep hits, bone cracks. Nothing soft or funny. All sounds made by us, and good.
 - **X-ray**: a button on the wrist. Skeleton through the skin, broken bones light up, one thin unbroken outline round the body.
-- **FPS**: never under 72 with 4 dummies. Bones only where a body is open or in x-ray. Limit and clean up old pieces.
+- **FPS**: never under 72 with 4 dummies (the real number is on the settings board). Bones only where a body is open or in x-ray. Limit and clean up old pieces.
 - **Later**: heart, lungs, stomach and brain as simple solid shapes that can fall out and be picked up.
 - **Fixes he asked for**: skull with two clean dark sockets and a smaller jaw. Ground without hard straight lines or squares. The body is its own character: own face shape, no square chest patch. You look like the dummies.
 - **The place**: a flat plate with weapons lying on the ground, a spawn and respawn area for the dummies, scenarios like a high building to push them off.

@@ -209,9 +209,9 @@ class Model:
             light = self._ao(P, F, tree, dirs, rch, ao, ground)
         col = np.zeros((len(P) * 3, 4), np.float32)
         for i, t in enumerate(T):
-            col[i * 3:i * 3 + 3, :3] = t[1]
+            col[i * 3:i * 3 + 3, :3] = t[1]            # one colour, or one for each corner
         col[:, 3] = light
-        uv = np.repeat(np.array([[t[2], t[3]] for t in T], np.float32), 3, axis=0)
+        uv = np.array([[t[2], v] for t in T for v in (t[3] if isinstance(t[3], tuple) else (t[3],) * 3)], np.float32)
         skin = any(t[4] is not None for t in T)
         os.makedirs(OUT, exist_ok=True)
         n = len(P) * 3

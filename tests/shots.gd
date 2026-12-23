@@ -509,3 +509,12 @@ func wound() -> void:
 	await snap("wound1")
 	await frames(230)
 	await snap("wound2")
+
+
+func controls() -> void:
+	from(Vector3(0, 1.0, 15.0), Vector3(-5.6, 1.1, 12.9), 40)
+	await frames(6)
+	await snap("controls")
+	from(Vector3(0, 0.9, 15.0), Vector3(-3.0, 0.8, 8.0), 90)
+	await frames(6)
+	await snap("start_left")
