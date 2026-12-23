@@ -671,17 +671,14 @@ func spear() -> void:
 	var tried: int = 0
 	var got: Array[String] = []
 	for kind: String in ["f_sprat", "f_stripe", "f_parrot"]:
-		var s: Shoals.Shoal = null
-		for q: Shoals.Shoal in w.shoals.all:
-			if q.kind == kind and q.zone == "reef":
-				s = q
-				break
-		for k: int in 6:
+		var list: Array = w.shoals.all.filter(func(q: Shoals.Shoal) -> bool: return q.kind == kind)
+		for k: int in 12:      # swim to one of them and look for a clear line, like anybody would
+			var s: Shoals.Shoal = list[k % list.size()]
 			var c: Vector3 = s.node.global_position
 			var from: Vector3 = Vector3.INF
-			for a: int in 8:
-				var t: Vector3 = c + Vector3(cos(a * 0.785), 0.1, sin(a * 0.785)) * 4.5
-				if ray(c, t).is_empty() and w.shoals._free(t, 0.5) and w.water_level(t) > t.y + 1.0:
+			for a: int in 32:
+				var t: Vector3 = c + Vector3(cos(a * 0.785), 0.1 + 0.25 * (a / 16), sin(a * 0.785)) * (4.2 if (a / 8) % 2 == 0 else 2.8)
+				if from == Vector3.INF and w.shoals._clear(t, c, 0.12) and w.shoals._free(t, 0.5) and w.water_level(t) > t.y + 1.0:
 					from = t
 			if from == Vector3.INF:
 				await tick(30)
