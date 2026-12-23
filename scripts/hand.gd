@@ -409,6 +409,14 @@ func carry(dt: float) -> void:
 		var goal: Vector3 = Vector3(0.05 if left else -0.05, -0.035, -0.012) * Game.m
 		_held_xf.origin = _held_xf.origin.lerp(goal, 1.0 - exp(-25.0 * dt))
 		held.global_transform = hand_xf() * _held_xf
+		var bite: float = float((Game.ITEMS.get(held.id, {}) as Dictionary).get("eat", 0.0))
+		if bite > 0.0 and Game.health < 100.0 and held.global_position.distance_to(player.head_pos() + player.cam.global_basis * (Vector3(0, -0.09, -0.07) * Game.m)) < 0.10 * Game.m:   # a snack makes you as good as new
+			Game.health = minf(100.0, Game.health + bite * held.count)
+			held.collect()
+			held = null
+			Sfx.play("swallow", player.head_pos(), 0.0)
+			buzz(0.5, 0.10)
+			Game.done()
 
 
 ## B or Y: drops the empty magazine of the gun in this hand, or closes its open slide.

@@ -89,6 +89,8 @@ func _apply() -> void:
 
 func _bump(o: Node) -> void:
 	Loose.hits_somebody(self, o, 1.0)
+	if o is Breakable and (get_meta("fast", Vector3.ZERO) as Vector3).length() > 2.5:
+		(o as Breakable).shot_at(global_position, get_meta("fast"), (get_meta("fast") as Vector3).length() * 6.0)
 	if _clinks < 4 and linear_velocity.length() > 0.8:
 		_clinks += 1
 		Sfx.play("thud_soft" if kind == "bag" else "thud_metal", global_position, clampf(linear_velocity.length() * 2.0 - 12.0, -12.0, 0.0), 0.12)

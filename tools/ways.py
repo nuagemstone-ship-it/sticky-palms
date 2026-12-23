@@ -33,10 +33,13 @@ for k, n in j["solids"].items():
     o += n
 ry = lambda t: np.array([[np.cos(t), 0, np.sin(t)], [0, 1, 0], [-np.sin(t), 0, np.cos(t)]])
 for q in j["parked"]: L = (2.74, 3.02, 3.02)[int(q["k"])]; block((q["p"][0], q["p"][1] + .5, q["p"][2]), (1.34, .8, L), ry(q["r"]))
-for q in j["doors"] + j["panes"]:   # places that aren't open yet
-    if q["at"] not in j["rooms"]: block((q["p"][0], q["p"][1] + q["h"] / 2, q["p"][2]), (q["w"] + .2, q["h"], .2), ry(q["r"]))
+for q in j["doors"] + [dict(p_, pane=1) for p_ in j["panes"]]:   # shop windows, and the doors of places that aren't open yet
+    if "pane" in q or q["at"] not in j["rooms"]: block((q["p"][0], q["p"][1] + q["h"] / 2, q["p"][2]), (q["w"] + .2, q["h"], .2), ry(q["r"]))
 ker = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (5, 5)); free = [1 - cv2.dilate(1 - f, ker, borderType=cv2.BORDER_CONSTANT, borderValue=1) for f in free]; free[1][(GZ < 53.35)] = ((np.min([np.abs(GX - s) for s in STAIRS], 0) < 1.3) & (GZ > 53.0))[GZ < 53.35]
 free[0][rng(52.6, 53.0, Z0)] |= (np.min([np.abs(GX - s) for s in STAIRS], 0) < 1.3).astype(np.uint8)[rng(52.6, 53.0, Z0)]
+def gate(x, z, along_x):   # a doorway people fit through although their shoulders nearly touch the frame
+    s_ = lambda v, o, r, f: f((v + r - o) / .2) * .2 + o; q = (s_(x, X0, -.21, np.floor), z - .8, s_(x, X0, .21, np.ceil), z + .8) if along_x else (x - .8, s_(z, Z0, -.21, np.floor), x + .8, s_(z, Z0, .21, np.ceil)); rect(free[0], *q, 1)
+[gate(q["p"][0], q["p"][2], abs(np.cos(q["r"])) > .5) for q in j["doors"] if q["at"] in j["rooms"]]; [gate(*q, True) for q in ((-11.8, -19.0), (8.2, -65.6), (7.35, -68.0))]   # front doors, the back room of the store, the way to the cells and the open cell
 road = np.zeros((H, W), bool); [rect(road, x - HR, SZ[0] - HR, x + HR, SZ[-1] + HR, True) for x in AX]; [rect(road, AX[0] - HR, z - HR, AX[-1] + HR, z + HR, True) for z in SZ]
 for i, x in enumerate(AX):
     for k, z in enumerate(SZ):
@@ -86,7 +89,9 @@ for lay in (0, 1):
         for x in range(0, W - g, g):
             q = np.argwhere(dist[y:y + g, x:x + g] > .25)
             if len(q) < 60: continue
-            a, b = q[rn.integers(len(q))] + [y, x]; px, pz = xs[b], zs[a]; spots.append((px, surface(px, pz, bool(lay)), pz, min(3., dist[a, b])))
+            a, b = q[rn.integers(len(q))] + [y, x]; px, pz = xs[b], zs[a]; 
+            if any(r_["rect"][0] < px < r_["rect"][2] and r_["rect"][1] < pz < r_["rect"][3] for r_ in j["rooms"].values()): continue   # nobody strolls through your hideout
+            spots.append((px, surface(px, pz, bool(lay)), pz, min(3., dist[a, b])))
 np.array(spots, "<f4").tofile(OUT + "/spots.bin"); print(len(spots), "places to go")
 json.dump(dict(v=[[round(c, 3) for c in q] for q in V], walk=[q for k, q in P if k == 1], road=[q for k, q in P if k == 2]), open(OUT + "/ways.json", "w"), separators=(",", ":")); print("free ground in", len(P), "rectangles,", len(V), "corners; walk", sum(k == 1 for k, _ in P), "road", sum(k == 2 for k, _ in P), "most corners", max(len(q) for _, q in P))
 if "picture" in sys.argv:

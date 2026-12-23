@@ -9,6 +9,7 @@ var spots: PackedVector3Array = PackedVector3Array()       ## places to stand or
 var room: PackedFloat32Array = PackedFloat32Array()        ## how much space there is around each of them
 var _regions: Array[RID] = []
 var _cells: Dictionary = {}
+var _ready_yet: bool = false
 var _jobs: Array[Dictionary] = []                          # ways being looked for, on another processor core
 const CELL: float = 12.0
 
@@ -32,9 +33,13 @@ func _map(cost: float) -> RID:
 	NavigationServer3D.map_set_cell_size(m, 0.1)
 	NavigationServer3D.map_set_cell_height(m, 0.1)
 	NavigationServer3D.map_set_use_edge_connections(m, false)
+	if NavigationServer3D.has_method("map_set_use_async_iterations"):   # newer engine: build it once, right now, while the city loads anyway
+		NavigationServer3D.call("map_set_use_async_iterations", m, false)
 	NavigationServer3D.map_set_active(m, true)
 	for k: String in ["walk", "road"]:
 		var r: RID = NavigationServer3D.region_create()
+		if NavigationServer3D.has_method("region_set_use_async_iterations"):
+			NavigationServer3D.call("region_set_use_async_iterations", r, false)
 		NavigationServer3D.region_set_map(r, m)
 		NavigationServer3D.region_set_travel_cost(r, cost if k == "road" else 1.0)
 		NavigationServer3D.region_set_navigation_mesh(r, load("res://city/ways_%s.res" % k))
@@ -54,7 +59,13 @@ func _exit_tree() -> void:
 
 
 func ready_yet() -> bool:
-	return NavigationServer3D.map_get_iteration_id(calm) > 0 and NavigationServer3D.map_get_iteration_id(rush) > 0
+	if not _ready_yet and NavigationServer3D.map_get_iteration_id(calm) > 0 and NavigationServer3D.map_get_iteration_id(rush) > 0:
+		_ready_yet = true   # a map can count as built while its ground is still missing, so look for real ground
+		for m: RID in [calm, rush]:
+			for i: int in 5:
+				var p: Vector3 = spots[i * (spots.size() / 5)]
+				_ready_yet = _ready_yet and NavigationServer3D.map_get_closest_point(m, p).distance_to(p) < 0.8
+	return _ready_yet
 
 
 ## The way from a to b. Empty if there is none.

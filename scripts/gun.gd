@@ -355,6 +355,9 @@ func _impact(h: Dictionary, d: Vector3, hits: Dictionary) -> void:
 			else:
 				Fx.puff(at, n, Color(1.0, 0.95, 0.80))
 	elif o is RigidBody3D:
+		if o is Loose and not (o as Loose).in_hand and (o as Loose).freeze:   # shot off its shelf
+			(o as Loose).set_physics_process(true)
+			(o as Loose).let_go(d * 1.6 + Vector3.UP * 0.6)
 		(o as RigidBody3D).sleeping = false
 		(o as RigidBody3D).apply_impulse(d * float(what["push"]) * 0.35, at - (o as RigidBody3D).global_position)
 		Fx.puff(at, n, Color(0.95, 0.90, 0.75))

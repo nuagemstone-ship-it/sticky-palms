@@ -8,7 +8,10 @@ const SAVE := "user://stickypalms.json"
 var save_path: String = SAVE
 
 ## Loot and other loose things: what it is called and what it is worth. Comes with the first robberies.
-const ITEMS: Dictionary = {}
+const ITEMS: Dictionary = {
+	"cash": {"name": "Cash", "value": 45}, "coins": {"name": "Coins", "value": 9}, "soda": {"name": "Soda", "value": 3, "eat": 30}, "chips": {"name": "Chips", "value": 4, "eat": 40}, "candy": {"name": "Candy bar", "value": 2, "eat": 25},
+	"coconut": {"name": "Coconut", "value": 6, "eat": 50}, "shades": {"name": "Sunglasses", "value": 16}, "radio": {"name": "Radio", "value": 28},
+}
 ## Things you can hold, wear, drop and lose.
 const GOODS: Dictionary = {
 	"duffel": {"name": "Duffel bag", "kind": "bag", "slots": 40},
@@ -52,6 +55,8 @@ var gear_saved: Array = []   ## what the city has to put back when the game star
 var worn: Gear = null        ## the duffel bag on your back
 var player: Player = null
 var crowd: Crowd = null       ## everybody in the city
+var law: Law = null           ## the police
+var phase: int = 0            ## what the stars look like, see law.gd
 var car: Node3D = null       ## your own car, if you have one
 var zones: Array[Dictionary] = []      ## for the wrist map: {"at": Vector3, "r": metres}, where cops search and where it is still hot
 var spotted: Array[Vector3] = []       ## cops you have really seen
@@ -71,6 +76,9 @@ func fresh() -> void:
 	health = 100.0
 	night = false
 	stars = 0
+	phase = 0
+	zones = [] as Array[Dictionary]
+	spotted = [] as Array[Vector3]
 	facts = {}
 	here = []
 	gear_saved = [{"k": "duffel", "s": "back"}]
@@ -100,6 +108,12 @@ func hurt(amount: float) -> void:
 		h.buzz(clampf(amount / 30.0, 0.35, 1.0), 0.14)
 	if health <= 0.0:
 		cash -= int(cash * 0.25)
+		for n: Node in get_tree().get_nodes_in_group("gear"):   # weapons stay where you fell
+			var g: Gear = n
+			if g.kind == "gun" and g.state != Gear.LOOSE:
+				g.drop(Vector3.ZERO)
+		if law != null:
+			law.forget()
 		stars = 0
 		player.wake_up(City.HOME, Player.Why.DIED)
 		health = 100.0
@@ -230,7 +244,7 @@ func _notification(what: int) -> void:
 func to_dict() -> Dictionary:
 	var g: Array = []
 	for n: Node in get_tree().get_nodes_in_group("gear"):
-		if not n.is_queued_for_deletion():
+		if not n.is_queued_for_deletion() and not n.has_meta("peg"):   # what hangs on the wall in the hideout is not yours yet
 			g.append((n as Gear).to_dict())
 	if player != null and is_instance_valid(player) and player.is_inside_tree():
 		var p: Vector3 = player.head_pos()

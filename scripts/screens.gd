@@ -47,6 +47,20 @@ static func screen(model: String, picture: String, w: float, h: float) -> Node3D
 	return root
 
 
+## A dark panel without a picture, for a few words and buttons.
+static func plain(w: float, h: float) -> Node3D:
+	var root: Node3D = Node3D.new()
+	root.add_child(MeshLib.new().gloss(0.4).box(MeshLib.at(Vector3(0, 0, 0.010)), Vector3(w + 0.05, h + 0.05, 0.030), Color(0.05, 0.055, 0.07)).node())
+	var mi: MeshInstance3D = MeshInstance3D.new()
+	var q: QuadMesh = QuadMesh.new()
+	q.size = Vector2(w, h)
+	mi.mesh = q
+	mi.material_override = Watch.flat_mat(Color(0.045, 0.062, 0.088))
+	mi.position.z = 0.0262
+	root.add_child(mi)
+	return root
+
+
 ## Calls f now and whenever something about you changes, for as long as this screen exists.
 static func _listen(root: Node, f: Callable) -> void:
 	Game.changed.connect(f)

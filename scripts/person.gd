@@ -272,7 +272,9 @@ func think(dt: float) -> void:
 				stay = maxf(stay, 2.0)
 		COWER:
 			if stay < 0.0:
-				if fear > 0.35 and d < 9.0:
+				if fixed and d < 9.0 and fear > 0.1:
+					stay = 1.5
+				elif fear > 0.35 and d < 9.0:
 					run_away(danger)
 				else:
 					_calm_down()
@@ -432,6 +434,9 @@ func _stop_what() -> void:
 
 
 func run_away(from: Vector3) -> void:
+	if fixed:   # behind a counter there is nowhere to run
+		cower()
+		return
 	_stop_what()
 	state = FLEE
 	danger = from

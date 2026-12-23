@@ -89,6 +89,8 @@ func add(p: Person) -> Person:
 
 func remove(p: Person) -> void:
 	p.leave_seat()
+	if p is Cop:
+		(p as Cop).drop_all()
 	if p.doll != null:
 		return_doll(p.doll)
 		p.doll = null
@@ -134,9 +136,13 @@ func _come_and_go(dt: float) -> void:
 	_new_t = 0.25
 	var n: int = 0
 	for p: Person in people.duplicate():
-		if p.is_cop() or p.fixed:
-			continue
 		var d: float = p.pos.distance_to(eye)
+		if p.is_cop():
+			if d > 95.0 or ((p as Cop).leaving and d > 26.0 and (p.pos - eye).normalized().dot(ahead) < 0.25) or (p.state == Person.OUT and d > 30.0):
+				remove(p)
+			continue
+		if p.fixed:
+			continue
 		var hidden: bool = (p.pos - eye).normalized().dot(ahead) < 0.25
 		p.gone_t = p.gone_t + 0.25 if hidden else 0.0
 		if d > 74.0 or (d > 42.0 and p.gone_t > 1.0) or (p.state == Person.OUT and d > 26.0 and p.gone_t > 2.0 and p.doll != null and p.doll.held.is_empty()):
@@ -454,6 +460,8 @@ func shot(p: Person, harm: float, dir: Vector3, push: float, stun: bool) -> void
 
 ## Something happens at a place. Everybody close enough who can see or hear it reacts. loud: heard through walls.
 func witness(at: Vector3, reach: float, level: float, why: String, but: Person = null, loud: bool = false) -> void:
+	if loud and Game.law != null:
+		Game.law.heard(at, reach)
 	for p: Person in people.duplicate():
 		if p == but or p.id < 0 or p.is_cop():
 			continue
@@ -508,6 +516,8 @@ func aim_at(p: Person) -> void:
 	var new: bool = target != p
 	target = p
 	target_t = 0.35
+	if new and p.is_cop() and p.pos.distance_to(eye) < 14.0 and clear(p.eye(), eye):
+		p.scare(0.9, eye, "gun", true)
 	if new and p.up_and_about() and not p.is_cop() and p.state != Person.HANDS and p.pos.distance_to(eye) < 9.0:
 		p.scare(0.9, eye, "gun", true)
 		witness(p.pos, 9.0, 0.7, "gun", p)

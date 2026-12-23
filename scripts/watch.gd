@@ -2,8 +2,10 @@ class_name Watch
 extends Node3D
 ## The screen of your smartwatch: stars, money and health, and an arrow to the place you picked on the map. Tap it to open the map (wrist_map.gd).
 
-const GOLD: Color = Color(1.0, 0.80, 0.25)
-var stars: int = 0
+const DIM: Color = Color(0.20, 0.23, 0.28)
+var _blink: float = 0.0
+static var _full: ArrayMesh
+static var _hollow: ArrayMesh
 var _star: Array[MeshInstance3D] = []
 var _cash: Label3D
 var _bar: MeshInstance3D
@@ -24,7 +26,10 @@ func _ready() -> void:
 	_h = float(d["h"])
 	for i: int in 6:
 		var s: MeshInstance3D = MeshInstance3D.new()
-		s.mesh = _star_mesh(0.0022)
+		if _full == null:
+			_full = _star_mesh(0.0022)
+			_hollow = _star_mesh(0.0022, 0.62)
+		s.mesh = _full
 		s.position = Vector3((i - 2.5) * 0.0045, 0.0108, 0)
 		_add(s)
 		_star.append(s)
@@ -103,24 +108,38 @@ static func _quad(size: Vector2, c: Color) -> MeshInstance3D:
 	return mi
 
 
-static func _star_mesh(r: float) -> ArrayMesh:
+## hole: 0 = a full star, above that only its rim.
+static func _star_mesh(r: float, hole: float = 0.0) -> ArrayMesh:
 	var st: SurfaceTool = SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	for i: int in 10:
 		var a: float = PI * 0.5 - TAU * i / 10.0
 		var b: float = PI * 0.5 - TAU * (i + 1) / 10.0
-		var ra: float = r if i % 2 == 0 else r * 0.46
-		var rb: float = r if i % 2 == 1 else r * 0.46
-		st.add_vertex(Vector3.ZERO)
-		st.add_vertex(Vector3(cos(a) * ra, sin(a) * ra, 0))
-		st.add_vertex(Vector3(cos(b) * rb, sin(b) * rb, 0))
+		var p: Vector3 = Vector3(cos(a), sin(a), 0) * (r if i % 2 == 0 else r * 0.46)
+		var q: Vector3 = Vector3(cos(b), sin(b), 0) * (r if i % 2 == 1 else r * 0.46)
+		for v: Vector3 in ([p * hole, p, q, p * hole, q, q * hole] if hole > 0.0 else [Vector3.ZERO, p, q]):
+			st.add_vertex(v)
 	return st.commit()
+
+
+## Hollow: reported, they don't know it's you. White: they see you. Flashing: they lost you and search. Red: you got away, the area is still hot.
+func _stars() -> void:
+	var c: Color = {Law.REPORTED: Color(0.93, 0.97, 1.0), Law.SEEN: Color(1, 1, 1), Law.LOST: Color(1, 1, 1), Law.HOT: Color(1.0, 0.26, 0.22)}.get(Game.phase, Color(1, 1, 1))
+	var off: bool = Game.phase == Law.LOST and fmod(_blink, 0.7) > 0.35
+	for i: int in 6:
+		_star[i].mesh = _hollow if Game.phase == Law.REPORTED and i < Game.stars else _full
+		_star[i].material_override = flat_mat(c if i < Game.stars and not off else DIM)
+
+
+func _process(dt: float) -> void:
+	if Game.stars > 0 and Game.phase == Law.LOST:
+		_blink += dt
+		_stars()
 
 
 func refresh() -> void:
 	_cash.text = "$" + Fonts.number(Game.cash)
-	for i: int in 6:
-		_star[i].material_override = flat_mat(GOLD if i < stars else Color(0.20, 0.23, 0.28))
+	_stars()
 	var k: float = clampf(Game.health / 100.0, 0.0, 1.0)
 	_bar.scale.x = maxf(0.0002, 0.0230 * k)
 	_bar.position.x = -0.0115 * (1.0 - k)

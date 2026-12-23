@@ -32,6 +32,6 @@ func _ready() -> void:
 		var u: int = Time.get_ticks_usec()
 		w.way(Vector3(-30, 0, -8), a)
 		sum += Time.get_ticks_usec() - u
-	print("PASS" if lost < 6 else "FAIL", " people can get around")
+	print("PASS" if lost < 6 else "FAIL", " people can get around   ", lost, " of 300 ways not found, ready: ", w.ready_yet())
 	print("RESULT: ", "ALL PASSED" if lost < 6 else "SOMETHING FAILED")
 	get_tree().quit()

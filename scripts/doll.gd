@@ -177,6 +177,16 @@ func _physics_process(dt: float) -> void:
 	elif since < 1.4 and speed() > 2.5:   # arms and legs flail in the air
 		for i: int in [4, 6, 8, 10]:
 			parts[i].angular_velocity += Vector3(randf_range(-1, 1), randf_range(-1, 1), randf_range(-1, 1)) * 2.4
+	for b: RigidBody3D in parts:   # bodies squeezed into each other must not shoot off into the sky
+		b.linear_velocity = b.linear_velocity.limit_length(14.0)
+		b.angular_velocity = b.angular_velocity.limit_length(24.0)
+	if parts[1].global_position.distance_to(parts[0].global_position) > 0.75 and held.is_empty():   # torn apart: put it back together
+		for i: int in range(1, parts.size()):
+			parts[i].global_transform = Transform3D(parts[0].global_basis, parts[0].global_transform * (mids[i] - mids[0]))
+			parts[i].linear_velocity = parts[0].linear_velocity
+			parts[i].angular_velocity = Vector3.ZERO
+			if i < 3:
+				_was[i] = parts[i].global_position
 	for i: int in 3:   # nothing slips through a wall
 		_was[i] = Loose.keep_out_of_walls(parts[i], _was[i]) if held.is_empty() else parts[i].global_position
 	calm = calm + dt if speed() < 0.30 else 0.0

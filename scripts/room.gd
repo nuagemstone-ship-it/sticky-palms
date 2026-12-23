@@ -12,7 +12,8 @@ var _t: float = 0.0
 
 
 static func make(n: String, c: City) -> Room:
-	var r: Room = (load("res://scripts/hideout.gd") as GDScript).new() if n == "hideout" else Room.new()
+	var own: Dictionary = {"hideout": "hideout", "corner": "store", "police": "station"}
+	var r: Room = (load("res://scripts/%s.gd" % own[n]) as GDScript).new() if own.has(n) else Room.new()
 	r.room = n
 	r.city = c
 	r.info = c.data["rooms"][n]

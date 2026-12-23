@@ -156,9 +156,15 @@ func _ready() -> void:
 		p.brave = 0.0
 		c.knock(p, Vector3(randf_range(-4, 4), 3.0, randf_range(-3, 3)), 1.0, "hit")
 	var t1: int = Time.get_ticks_usec()
-	await ticks(90)
+	var high: float = 0.0
+	for i: int in 90:
+		await get_tree().physics_frame
+		for p: Person in many:
+			if p.doll != null:
+				high = maxf(high, p.doll.middle().y)
 	print("      a second with eight floppy bodies takes %.0f ms here" % ((Time.get_ticks_usec() - t1) / 1000.0))
 	await ticks(90 * 9)
+	check(high < 3.0, "nobody is catapulted into the sky (highest %.1f m)" % high)
 	var still: int = 0
 	var lost: int = 0
 	for p: Person in many:

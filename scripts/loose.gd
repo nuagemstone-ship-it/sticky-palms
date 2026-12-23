@@ -53,6 +53,8 @@ func _ready() -> void:
 
 func _clink(o: Node) -> void:
 	hits_somebody(self, o, 0.6)
+	if o is Breakable and (get_meta("fast", Vector3.ZERO) as Vector3).length() > 3.0:
+		(o as Breakable).shot_at(global_position, get_meta("fast"), (get_meta("fast") as Vector3).length() * 3.0)
 	if _clinks < 3 and linear_velocity.length() > 0.7:
 		_clinks += 1
 		Sfx.play("clack", global_position, clampf(linear_velocity.length() * 2.0 - 14.0, -14.0, -3.0), 0.2)

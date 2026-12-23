@@ -121,6 +121,7 @@ func code() -> void:
 ## Every button, held for a long time, alone and together, in seven places. Flailing about with your arms as well.
 func buttons() -> void:
 	pl.scripted = false
+	w.law.set_physics_process(false)   # they don't give up here: this is only about tricks
 	Game.stars = 3
 	var spots: Array = [["hideout", City.HOME], ["street", Vector3(-62, 0.7, -4.4)], ["park", Vector3(-40, 0.7, -66)], ["a roof", Vector3(-15, 12.6, -36)], ["the drains", Vector3(-20, -1.7, -6.8)], ["the beach", Vector3(-30, -1.1, 62)], ["the sea", Vector3(-30, -3.4, 104)]]
 	var names: Array[String] = ["by_button", "ax_button", "grip", "trigger", "primary_click", "menu_button", "by_touch", "ax_touch"]
@@ -147,6 +148,7 @@ func buttons() -> void:
 		idle()
 	ok("no button takes you anywhere", jumps.is_empty() and whys.is_empty(), "%s" % ", ".join(jumps))
 	ok("your stars are still on after all that", Game.stars == 3)
+	w.law.set_physics_process(true)
 	Game.stars = 0
 	pl.scripted = true
 

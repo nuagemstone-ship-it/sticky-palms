@@ -13,6 +13,7 @@ const EDGE: float = 142.0       ## the sea ends here: you can't swim any further
 var data: Dictionary
 var player: Player
 var crowd: Crowd                        ## everybody who walks about here
+var law: Law                            ## the police
 var env: Environment
 var rooms: Dictionary = {}              ## name -> Room, only drawn when you are close
 var night: bool = false
@@ -62,6 +63,9 @@ func _ready() -> void:
 	crowd = Crowd.new()
 	crowd.city = self
 	add_child(crowd)
+	law = Law.new()
+	law.city = self
+	add_child(law)
 	set_night(Game.night)
 	Game.night_changed.connect(set_night)
 	_spawn_gear.call_deferred()

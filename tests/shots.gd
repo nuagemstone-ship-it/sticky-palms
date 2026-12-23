@@ -8,6 +8,8 @@ const VIEWS: Array = [
 	["park", Vector3(-44, 0.65, -73), Vector3(-28, 1.2, -70)], ["court", Vector3(-22.4, 0.65, -76), Vector3(-14, 1.0, -84)], ["houses", Vector3(-79, 0.65, -91), Vector3(-90, 1.5, -80)], ["motel", Vector3(-72, 0.65, 34), Vector3(-90, 1.6, 22)], ["gas", Vector3(-76.4, 0.65, -4.6), Vector3(-90, 1.6, 5)],
 	["alley", Vector3(-22, 0.65, -28), Vector3(-44, 1.6, -28)], ["beach", Vector3(-60, -1.1, 62), Vector3(-30, -1.2, 70)], ["pier", Vector3(44, 0.7, 60), Vector3(47, 3.5, 100)], ["pier2", Vector3(24, -1.6, 74), Vector3(50, 4, 100)], ["harbor", Vector3(-112, 0.7, 2), Vector3(-122, -1.5, 12)],
 	["marina", Vector3(106, 0.7, -20), Vector3(118, -1.6, 0)], ["light", Vector3(100, 0.7, -90), Vector3(105, 7, -102)], ["quay", Vector3(-20, 0.7, -97.6), Vector3(8, 4, -104)],
+	["store", Vector3(-15.0, 0.86, -12.3), Vector3(-18.4, 0.75, -15.6)], ["store2", Vector3(-11.3, 0.86, -17.8), Vector3(-17.6, 0.6, -13.4)], ["store3", Vector3(-19.3, 0.86, -16.9), Vector3(-17.4, 0.72, -13.4)], ["store4", Vector3(-11.6, 0.86, -19.6), Vector3(-19.5, 0.5, -21.4)], ["till", Vector3(-18.72, 0.86, -14.2), Vector3(-18.1, 0.66, -14.45)],
+	["lobby", Vector3(6.4, 0.86, -57.6), Vector3(10.4, 0.7, -64.0)], ["cells", Vector3(8.2, 0.86, -66.3), Vector3(3.4, 0.7, -69.8)], ["cell", Vector3(3.4, 0.86, -70.9), Vector3(4.6, 0.72, -68.6)], ["guns", Vector3(-111.6, 0.86, -14.2), Vector3(-110.3, 0.84, -16.2)], ["sell", Vector3(-113.2, 0.86, -14.0), Vector3(-114.4, 0.6, -16.2)], ["wardrobe", Vector3(-115.4, 0.86, -14.6), Vector3(-116.3, 0.95, -12.7)],
 	["map", Vector3(-30, 0.65, -5.0), Vector3(-24, 0.2, -5.6)], ["map2", Vector3(-62, 0.65, 45.6), Vector3(-56, 0.15, 46.4)], ["roof", Vector3(57, 26.4, -13), Vector3(20, 4, 30)], ["roof2", Vector3(-15, 12.6, -36), Vector3(10, 6, -10)], ["roof3", Vector3(31, 22.8, -32), Vector3(-60, 0, -10)], ["high", Vector3(-60, 60, 105), Vector3(10, 0, -10)], ["high2", Vector3(120, 46, 60), Vector3(0, 0, -20)],
 	["drain", Vector3(-20.6, -1.72, -6.8), Vector3(-4, -1.8, -5.6)], ["drain2", Vector3(-7.0, -1.68, -8.9), Vector3(-1.4, -2.2, -3)], ["drain3", Vector3(-41.0, -1.7, -5.2), Vector3(-52, -1.6, -6.6)], ["drain4", Vector3(-30.6, -1.72, -13), Vector3(-30.0, -1.2, -28)], ["outlet", Vector3(-4, -1.8, 47), Vector3(-4, -2.0, 60)], ["hole", Vector3(-28.4, 0.65, -26.4), Vector3(-30.2, -0.6, -28.2)],
 ]
@@ -58,6 +60,11 @@ func _ready() -> void:
 		if w.crowd != null:   # a fresh crowd around every picture
 			for p: Person in w.crowd.people.duplicate():
 				w.crowd.remove(p)
+			for n: String in w.rooms.keys():   # the clerk and the officer at the desk come back
+				var r: Room = w.rooms[n]
+				if r.near:
+					r.come_and_go(false)
+					r.come_and_go(true)
 			w.crowd._filled = false
 			w.crowd._new_t = 0.0
 			while not w.crowd.ways.ready_yet():

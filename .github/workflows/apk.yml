@@ -44,7 +44,7 @@ jobs:
         run: |
           godot --headless --import || true
           godot --headless --import
-          for t in feel rules map city ways people; do
+          for t in feel rules map city ways people size guns heist; do
             echo "== $t"
             timeout 900 godot --headless --fixed-fps 90 --path . res://tests/$t.tscn > /tmp/$t.log 2>&1 || true
             grep -E "PASS|FAIL|RESULT|SCRIPT ERROR|Parse Error" /tmp/$t.log | sort -u | head -80
@@ -55,9 +55,9 @@ jobs:
         run: |
           sudo apt-get install -y -qq xvfb libgl1-mesa-dri >/dev/null 2>&1 || true
           mkdir -p tests/raw
-          SHOT=start,coral,hideout2,map,pier2,drain,park LIBGL_ALWAYS_SOFTWARE=1 timeout 600 xvfb-run -a -s '-screen 0 1280x720x24' godot --rendering-method gl_compatibility --audio-driver Dummy --fixed-fps 30 --path . res://tests/shots.tscn 2>&1 | tee /tmp/shots.log | grep -E "draws|SHADER|rror" || true
+          SHOT=start,coral,hideout2,map,pier2,drain,park,store,lobby,cell,guns LIBGL_ALWAYS_SOFTWARE=1 timeout 600 xvfb-run -a -s '-screen 0 1280x720x24' godot --rendering-method gl_compatibility --audio-driver Dummy --fixed-fps 30 --path . res://tests/shots.tscn 2>&1 | tee /tmp/shots.log | grep -E "draws|SHADER|rror" || true
           ! grep -E "SHADER ERROR|Shader compilation failed|SCRIPT ERROR" /tmp/shots.log
-          python3 -c "import glob,os; f=glob.glob('tests/raw/*.png'); print(len(f),'pictures', [os.path.getsize(x)//1024 for x in f]); assert len(f)>=7 and min(os.path.getsize(x) for x in f)>120000"
+          python3 -c "import glob,os; f=glob.glob('tests/raw/*.png'); print(len(f),'pictures', [os.path.getsize(x)//1024 for x in f]); assert len(f)>=11 and min(os.path.getsize(x) for x in f)>120000"
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: pictures, path: tests/raw/*.png, if-no-files-found: ignore, retention-days: 3 }

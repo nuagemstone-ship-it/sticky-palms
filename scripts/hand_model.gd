@@ -53,7 +53,8 @@ func build(is_left: bool) -> void:
 	_bones.add_child(skin)
 	skin.skeleton = NodePath("..")
 	sleeve = _piece("sleeve" + tag)
-	dress(Color(0.052, 0.056, 0.068))
+	dress(hoodie())
+	Game.changed.connect(func() -> void: dress(hoodie()))
 	if left:
 		_piece("watch")
 		watch = Watch.new()
@@ -64,6 +65,15 @@ static func glove() -> ShaderMaterial:
 	if _glove == null:
 		_glove = Models.tinted(Color(1, 1, 1, 0.999))
 	return _glove
+
+
+## Your hoodies, in the order they hang in the wardrobe.
+const HOODIES: Array[String] = ["3b3d42", "d8382c", "f2b52e", "1f9e93", "ece6d8", "6a4fb8"]
+
+
+## The colour of what you wear right now.
+static func hoodie() -> Color:
+	return Color(HOODIES[int(Game.facts.get("hoodie", 0)) % HOODIES.size()]).srgb_to_linear()
 
 
 func dress(c: Color) -> void:
