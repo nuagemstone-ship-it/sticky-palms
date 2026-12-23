@@ -13,6 +13,18 @@ A calm diving and mining adventure for Meta Quest 3, made in Godot. You are a sm
 6. Buy a better pickaxe, fins, a sea scooter, a longer speargun. Then go further and deeper.
 7. Find the four hearts of the sea and open the gate in the Sunken City.
 
+## The Midnight Trench
+Below the Heart of the Sea lies a second world. The diving bell in camp takes you down there at any time; once you have touched the heart, the floor opens and you can dive.
+
+- **The Old Dock:** pump air into the sunken submarine, turn three valves into the green, pull three levers. Then it is yours: take the wheel to get in, push the lever forward to go, move the wheel to steer.
+- **The Drowned Lighthouse:** wake its lamp and turn three mirrors until the light reaches the sun door.
+- **Whale Hollow:** pull a whale free from its ropes and it takes you round the whole trench.
+- **The Singing Cave:** five shells play a tune, you play it back.
+- **The Abyss:** spear the King, hold on with both hands, and see who gets tired first.
+- Scrolls from down here show a picture of the place instead of a map, and no arrow leads there.
+
+Six music shells are hidden in both worlds. You hear them before you see them; each one gives the shell player in camp a new song. And with the hand net you can bring small fish home alive for the aquarium.
+
 Nothing attacks you, you have plenty of air, and lava only bounces.
 
 ## Controls
@@ -27,6 +39,6 @@ Nothing attacks you, you have plenty of air, and lava only bounces.
 | Hold B or Y | back to camp |
 
 ## Building
-`python tools/seagen.py` makes the world, `python tools/blender/build.py` the models, `tools/bake.gd` turns both into Godot resources. `tests/play.tscn` plays the game with simulated hands, `tests/shots.tscn` takes pictures. Every push to `main` tests the game and builds the APK (.github/workflows/apk.yml).
+`python tools/seagen.py` makes the sea, `python tools/trench.py` the trench, `python tools/blender/build.py` the models, `tools/bake.gd` turns both into Godot resources. `tests/play.tscn` plays the game with simulated hands, `tests/shots.tscn` takes pictures. Every push to `main` tests the game and builds the APK (.github/workflows/apk.yml).
 
 Font: Lilita One (OFL, see fonts/). Hit, stone and coin sounds are mixed from recordings by Kenney (CC0); the sea, the music and everything else were made for this game.

@@ -171,6 +171,12 @@ func _rock_at(zone: String, p: Vector3, turn: float) -> void:
 
 
 func _chest(p: Vector3, turn: float, zone: String) -> void:
+	if zone in Trench.ZONES:      # turned so that there is room to kneel in front of it
+		for k: int in 9:
+			var way: Vector3 = Basis(Vector3.UP, turn) * Vector3(0, 0, 1.15)
+			if world.shoals._free(p + way + Vector3.UP * 0.95, 0.42) and world.shoals._free(p + way * 0.75 + Vector3.UP * 0.8, 0.30):
+				break
+			turn += TAU / 9.0
 	_chest_at(Transform3D(Basis(Vector3.UP, turn), world.ground(p + Vector3.UP * 1.0, 4.0) + Vector3.DOWN * 0.04), zone)
 
 

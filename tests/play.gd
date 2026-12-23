@@ -224,8 +224,10 @@ func reach() -> void:
 
 ## Puts the head at p, standing or floating, with calm hands.
 func be_at(p: Vector3, n: int = 4) -> void:
-	pl.teleport(p)
+	pl.origin.global_basis = Basis.IDENTITY      # rides turn you: here you always face the same way
 	pl.cam.rotation = Vector3.ZERO
+	pl.yaw = 0.0
+	pl.teleport(p)
 	idle_hands()
 	await tick(n)
 
@@ -551,7 +553,7 @@ func newest(what: String = "") -> Loose:
 	var all: Array[Node] = get_tree().get_nodes_in_group("loose")
 	for i: int in range(all.size() - 1, -1, -1):
 		var l: Loose = all[i]
-		if not l.is_queued_for_deletion() and (Game.is_treasure(l.id) if what == "" else l.id == what):
+		if l.global_position.distance_to(w.trench.site("sun")) > 16.0 and not l.is_queued_for_deletion() and (Game.is_treasure(l.id) if what == "" else l.id == what):
 			return l
 	return null
 
@@ -1198,6 +1200,8 @@ func riddle() -> void:
 	l.queue_free()
 	w.hunt.dug(w.hunt.digs[k])
 	w.hunt.digs[k].mark(false)
+	grip(1, false)
+	idle_hands()
 	await tick(3)
 
 

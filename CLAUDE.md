@@ -14,7 +14,11 @@
 - APK only, one link that is always the newest. Never under 72 fps on Quest 3. Nothing glued to his view: information is on the wrists or stands in the world. Saves by itself. No voices.
 - "just dont go rouge ;)": only this repository.
 
+- **0.3 "massive expansion"** (23 December 2026, 12:30): "think more about the reef models yk corals they look a little bad", "many new models a large area quests that aren't boring collectibles". So: corals are real shapes now (`corals()` in `tools/blender/sea.py`), the Midnight Trench (`tools/trench.py`, `scripts/trench.gd`), quests where you do something with your hands (`dock.gd`, `submarine.gd`, `lighthouse.gd`, `whale.gd`, `singing.gd`, `king.gd`), and collecting that gives you something: songs (`shell_player.gd`, `tune_shell.gd`), an aquarium (`aquarium.gd`), picture scrolls (`tests/riddles.tscn` + `tools/riddles.py`).
+
 # Notes for the next step
+- Trench quests keep their state in `Game.story["deep"]`. Things you hold and move are `Handle`s (`handle.gd`, `lever.gd`); things that carry you use `Player.board()`. If the trench is generated again, run `tests/riddles.tscn` and `tools/riddles.py` again too: the pictures belong to the exact spots.
+- Songs and trench sounds: `tools/make_trench_audio.py`.
 - World: `tools/seagen.py` + `tools/seaprops.py`. Look: `scripts/cave.gdshader`, `prop.gdshader`, `sea.gdshader`, `haze.gdshaderinc` (fog; the engine wants fog colours linear, everything else as seen on screen).
 - `World.water_level(p)` knows for every spot whether it is water or air (`cave/bodies.res`). The generator prints it if water ever stands next to air.
 - Hunts: `scripts/hunt.gd`. Prices, levels, luck: `scripts/game.gd`.
