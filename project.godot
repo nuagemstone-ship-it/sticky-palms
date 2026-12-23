@@ -2,11 +2,11 @@ config_version=5
 
 [application]
 
-config/name="Sticky Palms"
-config/description="A sunny city sandbox for Quest"
+config/name="Reefhaul"
+config/description="A calm, colourful dive for Quest 3: caves, wrecks, treasure and fish"
 run/main_scene="res://main.tscn"
 config/features=PackedStringArray("4.4", "GL Compatibility")
-boot_splash/bg_color=Color(0.10, 0.16, 0.30, 1)
+boot_splash/bg_color=Color(0.02, 0.16, 0.28, 1)
 boot_splash/show_image=false
 config/icon="res://icon.svg"
 
@@ -22,8 +22,6 @@ window/size/viewport_height=720
 
 [physics]
 
-3d/sleep_threshold_linear=0.04
-
 common/physics_ticks_per_second=90
 common/physics_jitter_fix=0.0
 3d/physics_engine="GodotPhysics3D"
@@ -34,6 +32,37 @@ renderer/rendering_method="gl_compatibility"
 renderer/rendering_method.mobile="gl_compatibility"
 textures/vram_compression/import_etc2_astc=true
 anti_aliasing/quality/msaa_3d=2
+
+[shader_globals]
+
+sea_mid={
+"type": "vec3",
+"value": Vector3(0.02, 0.24, 0.36)
+}
+sea_up={
+"type": "vec3",
+"value": Vector3(0.10, 0.62, 0.74)
+}
+sea_down={
+"type": "vec3",
+"value": Vector3(0.008, 0.075, 0.17)
+}
+sea_density={
+"type": "float",
+"value": 0.022
+}
+sea_above={
+"type": "float",
+"value": 0.0
+}
+sea_light={
+"type": "sampler3D",
+"value": ""
+}
+sea_caustic={
+"type": "sampler2D",
+"value": "res://world/caustic.res"
+}
 
 [xr]
 

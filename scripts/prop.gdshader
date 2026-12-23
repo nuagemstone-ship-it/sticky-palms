@@ -1,3 +1,3 @@
 shader_type spatial;
-render_mode specular_disabled, ambient_light_disabled;
+render_mode unshaded;
 #include "res://scripts/prop.gdshaderinc"
