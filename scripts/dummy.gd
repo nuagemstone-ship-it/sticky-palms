@@ -114,12 +114,12 @@ func _begin() -> void:
 ## The usual collision shape of a part: [shape, pose].
 func _shape(b: int) -> Array:
 	match b:
-		0: return [_box(Vector3(0.235, 0.170, 0.175)), Basis.IDENTITY]
-		1: return [_box(Vector3(0.270, 0.215, 0.180)), Basis.IDENTITY]
-		2: return [_capsule(0.132, 0.300), Basis.IDENTITY]
+		0: return [_box(Vector3(0.245, 0.170, 0.190)), Basis.IDENTITY]
+		1: return [_box(Vector3(0.282, 0.215, 0.196)), Basis.IDENTITY]
+		2: return [_capsule(0.137, 0.306), Basis.IDENTITY]
 		5, 8: return [_box(Vector3(0.060, 0.150, 0.100)), _along(BodyMesh.dir(-1 if b == 5 else 1))]
-		3, 6: return [_capsule(0.050, 0.300), _along(BodyMesh.dir(-1 if b == 3 else 1))]
-	return [_capsule(0.043, 0.290), _along(BodyMesh.dir(-1 if b == 4 else 1))]
+		3, 6: return [_capsule(0.056, 0.306), _along(BodyMesh.dir(-1 if b == 3 else 1))]
+	return [_capsule(0.046, 0.292), _along(BodyMesh.dir(-1 if b == 4 else 1))]
 
 
 func _box(s: Vector3) -> BoxShape3D:
@@ -204,6 +204,8 @@ func _exit_tree() -> void:
 		h.let_go()
 	for b: int in N:
 		_disconnect(b)
+		if parts[b] != null:
+			Hold.release(parts[b])
 	Sfx.loop("pull%d" % get_instance_id(), "", null, 0.0)
 
 
@@ -814,6 +816,7 @@ func slice(plane: Plane, which: Array[int]) -> Array[Dummy]:
 		d._show_guts()
 	for b: int in gone:
 		if parts[b] != null:
+			Hold.release(parts[b])
 			parts[b].collision_layer = 0
 			parts[b].collision_mask = 0
 			parts[b].queue_free()

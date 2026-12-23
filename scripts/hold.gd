@@ -2,6 +2,8 @@ class_name Hold
 extends RefCounted
 ## Something that holds on to one spot of a dummy: your hand, a clamp, a nail, a hook.
 
+static var all: Array[Hold] = []
+
 var dummy: Dummy
 var part: int
 var local: Vector3            ## the spot, in the part's own space
@@ -25,6 +27,7 @@ static func make(d: Dummy, b: int, point: Vector3, to: CollisionObject3D, by: Ob
 	else:
 		PhysicsServer3D.joint_make_pin(h._pin, d.parts[b].get_rid(), h.local, RID(), point)
 	d.holders.append(h)
+	all.append(h)
 	d.wake()
 	return h
 
@@ -70,7 +73,15 @@ func alive() -> bool:
 	return _pin.is_valid() and dummy != null and is_instance_valid(dummy) and not dummy.is_queued_for_deletion()
 
 
+## Something is about to disappear: nothing may stay tied to it.
+static func release(body: Node3D) -> void:
+	for h: Hold in all.duplicate():
+		if h.anchor == body or (h.dummy != null and is_instance_valid(h.dummy) and h.part < h.dummy.parts.size() and h.dummy.parts[h.part] == body):
+			h.let_go()
+
+
 func let_go() -> void:
+	all.erase(self)
 	if _pin.is_valid():
 		PhysicsServer3D.free_rid(_pin)
 		_pin = RID()

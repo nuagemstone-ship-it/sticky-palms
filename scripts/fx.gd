@@ -35,10 +35,33 @@ func _init() -> void:
 	me = self
 
 
+## A crooked splinter: three edges and two uneven points.
+static func _splinter() -> ArrayMesh:
+	var ring: Array[Vector3] = [Vector3(-0.42, -0.10, 0.18), Vector3(0.40, -0.18, 0.05), Vector3(0.06, 0.34, -0.20)]
+	var ends: Array[Vector3] = [Vector3(0.16, 0.05, 1.05), Vector3(-0.22, -0.06, -0.62)]
+	var v: PackedVector3Array = []
+	var n: PackedVector3Array = []
+	for e: int in 2:
+		for i: int in 3:
+			var a: Vector3 = ring[i]
+			var b: Vector3 = ring[(i + 1) % 3]
+			var up: Vector3 = (b - a).cross(ends[e] - a).normalized()
+			if up.dot(a + b + ends[e]) < 0.0:
+				up = -up
+			var clockwise: bool = (b - a).cross(ends[e] - a).dot(up) < 0.0
+			v.append_array([a, b, ends[e]] if clockwise else [b, a, ends[e]])
+			n.append_array([up, up, up])
+	var l: Array = []
+	l.resize(Mesh.ARRAY_MAX)
+	l[Mesh.ARRAY_VERTEX] = v
+	l[Mesh.ARRAY_NORMAL] = n
+	var m: ArrayMesh = ArrayMesh.new()
+	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, l)
+	return m
+
+
 func _ready() -> void:
-	var tet: BoxMesh = BoxMesh.new()
-	tet.size = Vector3(1, 0.7, 1.3)
-	_bit_mm = _make(tet, BITS, "bit")
+	_bit_mm = _make(_splinter(), BITS, "bit")
 	var q: QuadMesh = QuadMesh.new()
 	q.size = Vector2(2, 2)
 	_smoke_mm = _make(q, SMOKES, "smoke")
@@ -173,9 +196,11 @@ static func keep_nail(h: Hold) -> void:
 
 static func clear_nails() -> void:
 	for o: Variant in me._nails:
+		if not is_instance_valid(o):
+			continue
 		if o is Hold:
 			(o as Hold).let_go()
-		elif is_instance_valid(o):
+		else:
 			(o as Node).queue_free()
 	me._nails.clear()
 

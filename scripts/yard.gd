@@ -219,6 +219,7 @@ func _physics_process(dt: float) -> void:
 		return
 	_tidy = 0.4
 	BodyMesh.keep_spares()
+	_sweep_up()
 	var pieces: int = 0
 	for d: Dummy in Dummy.all.duplicate():
 		if d.middle().y < -12.0:
@@ -246,6 +247,18 @@ func _physics_process(dt: float) -> void:
 					spawn(1)
 	while pieces > PIECES and _remove_oldest(true):
 		pieces -= 1
+
+
+## Magazines, shells and organs on the ground: the oldest go first.
+func _sweep_up() -> void:
+	var loose: Array[Item] = []
+	for i: Item in Item.all:
+		if not i.stock and i.state == Item.LOOSE and not i.freeze and not i.is_queued_for_deletion():
+			loose.append(i)
+	if loose.size() > 22:
+		loose.sort_custom(func(a: Item, b: Item) -> bool: return a.idle > b.idle)
+		for i: int in loose.size() - 22:
+			loose[i].queue_free()
 
 
 func _calm_far(d: Dummy) -> bool:

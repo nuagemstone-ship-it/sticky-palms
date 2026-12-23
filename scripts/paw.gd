@@ -318,8 +318,10 @@ func _nearest() -> Array:
 		best = [h.point_for(self).distance_to(p) * 0.8, "handle", h, null]
 	for i: Item in Item.all:
 		var d: Array = i.reach(self, p)
-		if float(d[0]) < float(best[0]):
-			best = [d[0], "item", i, d[1]]
+		# something small lying against or under a body is what you reach for, not the body
+		var far: float = float(d[0]) * (0.35 if i.id.begins_with("organ_") else 1.0)
+		if far < float(best[0]):
+			best = [far, "item", i, d[1]]
 	# a dummy: whatever part the palm touches
 	var q: PhysicsShapeQueryParameters3D = PhysicsShapeQueryParameters3D.new()
 	var s: SphereShape3D = SphereShape3D.new()

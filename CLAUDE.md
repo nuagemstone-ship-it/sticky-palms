@@ -27,4 +27,6 @@
 - `yard.gd` places everything; `jobs.gd` is the loop.
 - Custom vertex data must be floats: byte formats arrive with only one number in the Compatibility renderer.
 - Before a push: `tests/play.tscn` at HZ=72, 90 and 120 (`--fixed-fps` the same), then `tests/shots.tscn` and look at the pictures.
+- `tests/soak.tscn` (SEED=, SECS=): minutes of random chaos, must end without a script error. `tests/fit.tscn`: solid shapes against the skin. `tests/cost.tscn`: draw calls.
+- Anything that frees a physics body must call `Hold.release(body)` first, or the game can crash.
 - Never tested on a real headset by me: say so.

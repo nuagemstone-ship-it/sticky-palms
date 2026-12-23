@@ -158,6 +158,9 @@ func slip_out(who: Dummy) -> void:
 	own_layer = 32
 	collision_layer = 32
 	await get_tree().create_timer(0.6, false, true).timeout
+	# a body may be lying on it: becoming solid now would press it into the ground
+	while state == LOOSE and _in_a_body():
+		await get_tree().create_timer(0.4, false, true).timeout
 	if state == LOOSE:
 		collision_mask = 1 | 2 | 8
 	own_layer = 8
@@ -165,6 +168,18 @@ func slip_out(who: Dummy) -> void:
 		collision_layer = 8
 	if is_instance_valid(who):
 		who.wake()
+
+
+func _in_a_body() -> bool:
+	var q: PhysicsShapeQueryParameters3D = PhysicsShapeQueryParameters3D.new()
+	q.collision_mask = 2
+	for n: Node in get_children():
+		if n is CollisionShape3D:
+			q.shape = (n as CollisionShape3D).shape
+			q.transform = (n as CollisionShape3D).global_transform
+			if not get_world_3d().direct_space_state.intersect_shape(q, 1).is_empty():
+				return true
+	return false
 
 
 func part(n: String) -> Node3D:
@@ -178,6 +193,7 @@ func _enter_tree() -> void:
 func _exit_tree() -> void:
 	all.erase(self)
 	charges.erase(self)
+	Hold.release(self)
 
 
 # --- taking and leaving ------------------------------------------------------------------

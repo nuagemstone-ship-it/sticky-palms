@@ -80,7 +80,7 @@ func _process(dt: float) -> void:
 
 
 func _follow(_dt: float) -> void:
-	if not is_instance_valid(dummy) or dummy.parts.is_empty():
+	if not is_instance_valid(dummy) or dummy.parts[joint] == null or dummy.parts[Dummy.PARENT[joint]] == null:
 		queue_free()
 		return
 	var a: Vector3 = dummy.socket(joint)

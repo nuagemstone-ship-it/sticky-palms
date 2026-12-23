@@ -57,11 +57,15 @@ static func joint_at(b: int) -> Vector3:
 	return Vector3.ZERO
 
 
-static func _mat(n: String) -> ShaderMaterial:
+static func _shader(n: String) -> Shader:
 	if not _sh.has(n):
 		_sh[n] = load("res://shaders/%s.gdshader" % n)
+	return _sh[n]
+
+
+static func _mat(n: String) -> ShaderMaterial:
 	var m: ShaderMaterial = ShaderMaterial.new()
-	m.shader = _sh[n]
+	m.shader = _shader(n)
 	m.set_shader_parameter("brush", Mat.brush())
 	return m
 
@@ -97,7 +101,7 @@ func open_up() -> void:
 func _inner() -> void:
 	if flesh != null:
 		return
-	coat.shader = load("res://shaders/body_open.gdshader")
+	coat.shader = _shader("body_open")
 	flesh = MeshInstance3D.new()
 	flesh.mesh = mesh
 	flesh.material_override = _mat("flesh")
@@ -126,7 +130,7 @@ func set_xray(on: bool) -> void:
 		flesh = null
 		bones = null
 		_mats = [coat, ink]
-		coat.shader = load("res://shaders/body.gdshader")
+		coat.shader = _shader("body")
 
 
 ## Bodies made in advance, so a cut does not have to wait for them.

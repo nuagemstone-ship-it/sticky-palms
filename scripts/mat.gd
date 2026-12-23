@@ -10,13 +10,23 @@ static var _solids: Dictionary = {}
 static var _font: Font
 
 
+static var _brush: Texture2D
+
+
 static func brush() -> Texture2D:
-	return load("res://models/brush.res")
+	if _brush == null:
+		_brush = load("res://models/brush.res")
+	return _brush
+
+
+static var _shaders: Dictionary = {}
 
 
 static func fresh(shader: String) -> ShaderMaterial:
 	var m: ShaderMaterial = ShaderMaterial.new()
-	m.shader = load("res://shaders/%s.gdshader" % shader)
+	if not _shaders.has(shader):
+		_shaders[shader] = load("res://shaders/%s.gdshader" % shader)
+	m.shader = _shaders[shader]
 	m.set_shader_parameter("brush", brush())
 	return m
 

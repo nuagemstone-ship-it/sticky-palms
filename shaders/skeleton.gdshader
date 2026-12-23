@@ -37,7 +37,7 @@ void fragment() {
 	} else {
 		c = lin(COLOR.rgb) * (1.0 + b * 0.75) * lit;
 	}
-	float vein = abs(texture(brush, (abs(r0.y) > 0.6 ? rpos.xz : vec2(rpos.x + rpos.z * 0.7, rpos.y)) * 8.0).b - 0.5);
+	float vein = abs(texture(brush, (abs(r0.y) > 0.6 ? rpos.xz : vec2(rpos.x + rpos.z * 0.7, rpos.y)) * 19.0).g - 0.55);
 	for (int i = 0; i < marks; i++) {
 		float kind = marks_b[i].w;
 		if (kind > 0.5 && kind < 2.5) {
@@ -47,7 +47,7 @@ void fragment() {
 		float reach = kind > 2.5 ? marks_a[i].w * 1.6 : marks_a[i].w * 4.0;
 		if (d < reach) {
 			float k = 1.0 - d / reach;
-			c *= mix(1.0, 0.16, (1.0 - smoothstep(0.004, 0.030, vein)) * smoothstep(0.0, 0.4, k));
+			c *= mix(1.0, 0.16, (1.0 - smoothstep(0.006, 0.020, vein)) * smoothstep(0.0, 0.4, k));
 			c *= mix(1.0, 0.25, smoothstep(0.72, 0.86, k + b * 0.2));
 		}
 	}
