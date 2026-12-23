@@ -68,11 +68,11 @@ func build(g: Vector3, look: Vector3) -> void:
 
 ## Medal times: gold needs the submarine and a steady hand.
 func gold() -> float:
-	return length / 11.0 * 1.30
+	return length / 11.0 * 1.55
 
 
 func silver() -> float:
-	return length / 11.0 * 1.90
+	return length / 11.0 * 2.10
 
 
 func best() -> float:

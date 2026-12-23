@@ -193,6 +193,8 @@ func _things(w: World) -> Array:
 	out.append(["q_rings", tr.run.spots[4] * Vector3(1.0, 1.2, 11.0), tr.run.spots[4].origin])
 	out.append(["q_jelly", tr.jellies[0].home + Vector3(5.5, 1.4, 4.0), tr.jellies[0].home])
 	out.append(["q_jelly2", tr.jellies[5].home + Vector3(-5.0, -2.4, 4.0), tr.jellies[5].home])
+	out.append(["q_map1", tr.maps[0].global_transform * Vector3(0.3, 0.35, 2.0), tr.maps[0].global_position])
+	out.append(["q_map2", tr.maps[1].global_transform * Vector3(-0.4, 0.4, 3.0), tr.maps[1].global_position])
 	out.append(["q_ride", tr.path[14], tr.path[17]])
 	for i: int in tr.tunes.size():
 		near.call("q_tune%d" % i, tr.tunes[i].global_position, Vector3(1.6, 0.9, 1.8))

@@ -171,3 +171,22 @@ hd = json.load(open(OUT + "/cave_whole.json")); d = np.fromfile(src, "<f4").resh
 for h in hd:
     b = d[o:o + h[0]]; o += h[0]; t = b.reshape(-1, 3, 14); c = t[:, :, :3].mean(1); cut = (np.hypot(c[:, 0] - 8, c[:, 2] + 78) < 3.1) & (c[:, 1] < -54) & (c[:, 1] > -62); rim += list(c[cut][:, 1]); t = t[~cut]; keep.append(t.reshape(-1, 14)); hs.append([len(t) * 3] + h[1:])
 np.concatenate(keep).astype("<f4").tofile(OUT + "/cave.bin"); json.dump(hs, open(OUT + "/cave_chunks.json", "w")); J["hole"] = [8., round(float(np.median(rim)), 2) if rim else -57., -78.]; json.dump(J, open(f"{ROOT}/cave/trench.json", "w")); say("hole at", J["hole"], "facets cut", len(rim), "chunks", len(heads), "sites", J["sites"])
+# ---------------------------------------------------------------- the paper map of the trench (hangs at both diving bells)
+from PIL import Image, ImageDraw, ImageFont; import io
+from scipy.ndimage import zoom
+from fontTools.ttLib import TTFont
+W_, H_ = 900, int(900 * (HI[2] - LO[2]) / (HI[0] - LO[0])); w_ = f < 0; big_, n_ = label(w_); w_ = big_ == np.argmax(np.bincount(big_.ravel())[1:]) + 1; w_[:, ax[1] > -72] = False
+open_ = w_.sum(1) * V; low = np.where(w_.any(1), ax[1][np.argmax(w_, 1)], -66.); sm = lambda a, s: gaussian_filter(zoom(a.astype(np.float32), (W_ / a.shape[0], H_ / a.shape[1]), order=1), s).T
+op = sm(np.clip(open_ / 3, 0, 1), 2.5); deep_ = sm(low, 3.0); inside = op > .5; t_ = np.clip((deep_ + 128) / 34, 0, 1); bands = np.floor(t_ * 9) / 9
+img = np.array([58, 62, 116.]) + (np.array([132, 176, 190.]) - np.array([58, 62, 116.])) * bands[..., None] ** 1.1; gz, gx = np.gradient(deep_); img *= np.clip(1 + (gx + gz) * .9, .72, 1.25)[..., None]
+e_ = (np.abs(np.diff(bands, axis=0, prepend=bands[:1])) + np.abs(np.diff(bands, axis=1, prepend=bands[:, :1]))) > 0; img[e_] *= .84; rock_ = np.array([196, 166, 122.]) * np.clip(.80 + .5 * op, .8, 1.02)[..., None]; img = np.where(inside[..., None], img, rock_)
+rim_ = gaussian_filter(inside.astype(np.float32), 1.6); img = np.where(((rim_ > .12) & (rim_ < .88))[..., None], np.array([74, 44, 34.]), img); g_ = np.random.default_rng(4); pap = gaussian_filter(g_.standard_normal((H_, W_)), 24); pap /= pap.std(); fib = gaussian_filter(g_.standard_normal((H_, W_)), 1.1); img *= (1 + .035 * pap + .06 * fib)[..., None]
+yy_, xx_ = np.mgrid[0:H_, 0:W_]; d_ = np.minimum(np.minimum(xx_, W_ - xx_), np.minimum(yy_, H_ - yy_)); img = np.where((d_ < 14 + 5 * pap)[..., None], np.array([222, 190, 134.]) * (1 + .03 * pap[..., None]), img)
+im = Image.fromarray(img.clip(0, 255).astype(np.uint8)); d = ImageDraw.Draw(im); px = lambda x, z: ((x - LO[0]) / (HI[0] - LO[0]) * W_, (z - LO[2]) / (HI[2] - LO[2]) * H_); b_ = io.BytesIO(); f_ = TTFont(ROOT + "/fonts/lilita.woff2"); f_.flavor = None; f_.save(b_); font = lambda s: ImageFont.truetype(io.BytesIO(b_.getvalue()), s)
+def word(t, x, z, s=34): d.multiline_text(px(x, z), t, font=font(s), fill=(70, 44, 30), anchor="mm", align="center", stroke_width=5, stroke_fill=(238, 220, 178), spacing=0)
+for t, x, z in (("The Star\nRoof", 6, -88), ("Bone Garden", -46, -52), ("The Chimneys", 42, -40), ("Whale Hollow", 0, -8), ("Drowned\nLighthouse", -46, 24), ("The Old Dock", 55, 24), ("The Abyss", 8, 86), ("Singing\nCave", -80, 92)): word(t, x, z)
+INKC = (80, 50, 34); c = px(*np.array(J["sites"]["tower"])[[0, 2]]); d.polygon([(c[0] - 9, c[1] + 18), (c[0] + 9, c[1] + 18), (c[0] + 6, c[1] - 22), (c[0] - 6, c[1] - 22)], fill=(200, 70, 56), outline=INKC, width=3); d.ellipse([c[0] - 9, c[1] - 36, c[0] + 9, c[1] - 18], fill=(255, 226, 130), outline=INKC, width=3)
+c = px(*np.array(J["sites"]["bell"])[[0, 2]]); d.pieslice([c[0] - 17, c[1] - 20, c[0] + 17, c[1] + 20], 180, 360, fill=(232, 160, 60), outline=INKC, width=4); d.rectangle([c[0] - 17, c[1], c[0] + 17, c[1] + 11], fill=(232, 160, 60), outline=INKC, width=4)
+c = px(*np.array(J["sites"]["sub"])[[0, 2]]); d.ellipse([c[0] - 24, c[1] - 11, c[0] + 24, c[1] + 11], fill=(214, 72, 52), outline=INKC, width=4); d.rectangle([c[0] - 7, c[1] - 20, c[0] + 7, c[1] - 9], fill=(214, 72, 52), outline=INKC, width=3)
+c = px(-46, -36); d.arc([c[0] - 22, c[1] - 12, c[0] + 22, c[1] + 22], 200, 340, fill=(238, 226, 196), width=6)
+im.save(ROOT + "/cave/map_trench.png"); print("map", im.size)

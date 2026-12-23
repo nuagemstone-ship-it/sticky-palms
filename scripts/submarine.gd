@@ -84,6 +84,9 @@ func _ready() -> void:
 		l.visibility_range_end = 8.0
 		hull.add_child(l)
 		_dials.append(l)
+	var map: TrenchMap = TrenchMap.make(world, player, 0.25, false)
+	map.transform = Transform3D(Basis.looking_at(Vector3(0.80, -0.20, -0.62).normalized(), Vector3.UP), Vector3(0.80, 0.80, -0.44))
+	hull.add_child(map)
 	_body = AnimatableBody3D.new()
 	_body.sync_to_physics = false
 	for q: Array in Models.json("solids")["sub"]:

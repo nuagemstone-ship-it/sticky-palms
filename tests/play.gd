@@ -7,7 +7,7 @@ var main: Node3D
 var pl: Player
 var w: World
 var fails: int = 0
-const PARTS: Array[String] = ["start", "land", "slopes", "climb", "swim", "scooter", "ways", "scroll", "dig", "shelf", "mine", "trade", "spear", "wall", "bell", "sub", "drive", "beam", "whale", "song", "king", "run", "jelly", "net", "tunes", "riddle", "clam", "chest", "hearts", "gate", "saves", "economy", "gadgets", "lava", "reach", "drops", "hands", "restart"]
+const PARTS: Array[String] = ["start", "land", "slopes", "climb", "swim", "scooter", "ways", "scroll", "dig", "shelf", "mine", "trade", "spear", "wall", "bell", "sub", "drive", "beam", "whale", "song", "king", "run", "race", "jelly", "net", "tunes", "riddle", "clam", "chest", "hearts", "gate", "saves", "economy", "gadgets", "lava", "reach", "drops", "hands", "restart"]
 
 
 func ok(n: String, good: bool, info: String = "") -> void:
@@ -881,18 +881,20 @@ func drive() -> void:
 		await tick()
 		worst = maxf(worst, 0.0 if w.shoals._free(s.global_position + Vector3.UP * 0.45, 0.9) else 1.0)
 	ok("it slides along the rock and never into it", w._zone in Trench.ZONES and (worst == 0.0 or _only_the_boat(s)), "%s" % w._zone)
-	touch_out(s)
+	var b: Transform3D = s._out.global_transform      # with the left hand, like you would
+	pl.paws[0].ctrl.global_position = b * Vector3(0, 0, 0.16)
 	await tick(3)
+	for k: int in 20:
+		pl.paws[0].ctrl.global_position = s._out.global_transform * Vector3(0, 0, 0.16 - 0.011 * k)
+		await tick()
+		if not s.riding():
+			break
 	grip(1, false)
 	await tick(int(0.5 / DT))
 	ok("OUT lets you out, above the boat", not s.riding() and pl.ride == null and pl.head_pos().y > s.global_position.y + 1.0)
 	idle_hands()
 	await tick(int(3.0 / DT))
 	ok("without you it stops and waits", s.speed < 0.6 and (Game.story["deep"] as Dictionary).has("at"))
-
-
-func touch_out(s: Submarine) -> void:
-	s._out.press()
 
 
 func _only_the_boat(s: Submarine) -> bool:
@@ -1112,6 +1114,45 @@ func run() -> void:
 			pl.teleport(x * Vector3(0.4, -0.3, 1.2 - 0.1 * (k + 1)))
 			await tick()
 	ok("through all the rings: a time and a medal", not r.on and r.best() > 0.0 and int(Game.story["deep"]["medal"]) == 2 and Game.coins >= coins + 2800, "%.1f s, gold is %.0f s, silver %.0f s, %.0f m" % [r.best(), r.gold(), r.silver(), r.length])
+
+
+## Drives the whole Ring Run in the submarine: hands on the wheel, eyes on the next ring.
+func race() -> void:
+	Game.story["deep"].erase("run")
+	Game.story["deep"].erase("medal")
+	var r: RingRun = w.trench.run
+	var s: Submarine = w.trench.dock.sub
+	if r.on:
+		r._stop()
+	w.trench.dock._lift = 1.0
+	w.trench.dock.step = 3
+	s.global_transform = w.trench.dock._afloat
+	s.speed = 0.0
+	s.set_working(true)
+	r.press()
+	await be_at(s.global_transform * (Submarine.SEAT + Vector3(0, 0.15, 0.1)), 4)
+	await hold(1, s._grips[1])
+	await tick(int(0.6 / DT))
+	await hold(0, s._gas.handle)
+	await _in_boat(0, Vector3(0, 0.1, -0.55), 0.3)
+	grip(0, false)
+	var c: Node3D = pl.paws[1].ctrl
+	var rest: Vector3 = c.position
+	var secs: float = 0.0
+	var steer: Vector2 = Vector2.ZERO
+	while r.on and secs < 150.0:
+		var to: Vector3 = s.global_transform.affine_inverse() * (r.goal() - Vector3.UP * 0.9)
+		var want: Vector2 = Vector2(clampf(atan2(to.x, -to.z) * 1.5, -1.0, 1.0), clampf(to.y / maxf(3.0, absf(to.z)) * 4.0, -1.0, 1.0))
+		steer = steer.lerp(want, 1.0 - exp(-5.0 * DT))      # nobody turns a wheel in no time
+		var b: Basis = pl.origin.global_basis.inverse() * s.global_basis
+		c.position = rest + b * Vector3(steer.x * 0.19, 0, steer.y * 0.16)
+		await tick()
+		secs += DT
+	ok("the submarine makes the ring run", not r.on and r.best() > 0.0 and s.riding(), "ring %d, %.1f s (gold %.0f, silver %.0f)" % [r.next, r.time, r.gold(), r.silver()])
+	grip(1, false)
+	s.leave()
+	idle_hands()
+	await tick(4)
 
 
 func jelly() -> void:

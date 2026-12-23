@@ -23,6 +23,7 @@ var song: Singing
 var king: King
 var run: RingRun
 var jellies: Array[BigJelly] = []
+var maps: Array[TrenchMap] = []
 var shells: ShellPlayer
 var tank: Aquarium
 var tunes: Array[TuneShell] = []
@@ -113,6 +114,7 @@ func build() -> void:
 	_bells()
 	_quests()
 	_music()
+	get_tree().create_timer(7.0).timeout.connect(world.hunt.check)      # maybe the hunt you are on was done long ago
 
 
 const DOOR: Vector3 = Vector3(-66.5, -99.6, 64.5)      ## the round door of the Singing Cave
@@ -249,6 +251,8 @@ func finished(_what: String, big: String, small: String, at: Vector3) -> void:
 
 ## Where the arrow points for a quest.
 func goal(what: String) -> Vector3:
+	if tank == null:      # not everything stands yet
+		return Vector3.INF
 	match what:
 		"sub": return dock.now()
 		"beam": return light.goal()
@@ -405,6 +409,16 @@ func _bells() -> void:
 	_bell(down_bell, h, World.HOME, 60.0)
 	up_bell.other = down_bell
 	down_bell.other = up_bell
+	for b: SeaBell in [up_bell, down_bell]:      # a map stands next to each of them
+		var side: Vector3 = b.global_transform * Vector3(3.0, 0, -1.2)
+		var foot: Vector3 = world.ground(side + Vector3.UP * 3.0, 9.0)
+		var to: Vector3 = b.global_transform * Vector3(0.8, 0, -4.2)
+		var z: Vector3 = Vector3(to.x - foot.x, 0, to.z - foot.z).normalized()
+		var m: TrenchMap = TrenchMap.make(world, player, 1.30, true)
+		world.add_child(m)
+		m.global_transform = Transform3D(Basis(Vector3.UP.cross(z), Vector3.UP, z), foot + Vector3.UP * 1.22)
+		world._group(m, foot + Vector3.UP, 40.0)
+		maps.append(m)
 
 
 func _bell(b: SeaBell, g: Vector3, look: Vector3, reach: float) -> void:
