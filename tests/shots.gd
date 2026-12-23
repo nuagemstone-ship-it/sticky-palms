@@ -36,6 +36,21 @@ func _ready() -> void:
 	for v: Array in VIEWS:
 		if OS.has_environment("SHOT") and not (v[0] as String) in OS.get_environment("SHOT").split(","):
 			continue
+		if v[0] in ["q_beam", "q_sun", "q_room"] and not w.trench.light.won:      # as if somebody had solved it
+			for i: int in 3:
+				w.trench.light._yaw[i] = w.trench.light._right(i)
+				w.trench.light._mirrors[i].rotation.y = w.trench.light._yaw[i]
+			w.trench.light._fixed = [true, true, true]
+			w.trench.light.awake = true
+			w.trench.light.won = true
+			w.trench.light._open = 0.6
+			w.trench.light._show()
+		if v[0] == "q_tank":
+			Game.story["deep"]["tank"] = {"f_sprat": 3, "f_stripe": 2, "f_sunny": 1, "f_puffer": 1, "f_parrot": 1, "f_jewel": 3, "f_gold": 1}
+			w.trench.tank._fill()
+		if v[0] == "q_player":
+			Game.story["deep"]["tunes"] = [0, 2, 3]
+			w.trench.shells._show()
 		pl.cam.look_at_from_position(v[1], v[2])
 		w._zone = ""
 		w._cull_t = 0.0
@@ -123,6 +138,32 @@ func _things(w: World) -> Array:
 	out.append(["spear", from, fish])
 	out.append(["spear2", out[-1][1], out[-1][2]])
 	out.append(["map", World.HOME + Vector3(0, 1.0, 0.5), World.HOME + Vector3(0, 0.6, -10)])
+	var q_: Array[Vector3] = w.trench.path
+	for v: Array in [["d_star", q_[0], q_[5]], ["d_bones", q_[7], w.trench.site("skull")], ["d_bones2", q_[13], q_[18]], ["d_light", q_[20], w.trench.site("tower") + Vector3.UP * 7.0], ["d_abyss", q_[28], w.trench.site("giant") + Vector3.UP * 4.0], ["d_abyss2", q_[33], q_[37]], ["d_dock", q_[44], w.trench.site("sub")], ["d_vents", q_[49], q_[54]], ["d_vents2", q_[55], Vector3(46, -110, -30)], ["d_hollow", Vector3(20, -99, 12), Vector3(-6, -106, 2)],
+			["d_bell", w.trench.up_bell.global_transform * Vector3(-1.5, 2.2, -6.0), w.trench.up_bell.global_transform * Vector3(0, 1.2, 0)], ["d_plaza", w.trench.site("plaza") + Vector3(0, 9, 10), w.trench.site("plaza") + Vector3(0, 3, 0)], ["d_hole", Vector3(8, -49.5, -69), Vector3(8, -56, -78)], ["bell", w.trench.down_bell.global_transform * Vector3(-1.2, 1.9, -5.5), w.trench.down_bell.global_transform * Vector3(0, 1.2, 0)], ["d_song", q_[26], w.trench.site("door")]]:
+		out.append(v)
+	var tr: Trench = w.trench
+	var dk: Transform3D = tr.dock.global_transform
+	out.append(["q_dock", dk * Vector3(3.4, 3.6, 7.0), dk * Vector3(-2.0, 1.2, -0.6)])
+	out.append(["q_pump", dk * Vector3(-3.6, 2.9, -0.4), dk * Vector3(-5.4, 2.0, -2.8)])
+	out.append(["q_valves", dk * Vector3(-4.7, 2.75, -0.2), dk * Vector3(-2.35, 2.4, -0.35)])
+	out.append(["q_panel", dk * Vector3(-4.0, 2.8, 1.2), dk * Vector3(-4.2, 2.0, 3.4)])
+	out.append(["q_sub", tr.dock.sub.global_transform * Vector3(-3.4, 1.6, -3.8), tr.dock.sub.global_transform * Vector3(0, 0.5, 0)])
+	out.append(["q_seat", tr.dock.sub.global_transform * Submarine.SEAT, tr.dock.sub.global_transform * Vector3(0, 0.75, -3.0)])
+	out.append(["q_tower", tr.light._mirrors[0].global_position + Vector3(4, 3.0, -5), tr.light._lens.global_position + Vector3(0, -5, 0)])
+	out.append(["q_mirror", tr.light._mirrors[1].global_position + Vector3(2.6, 1.5, 3.0), tr.light._mirrors[1].global_position + Vector3.UP * 0.9])
+	out.append(["q_beam", tr.light._mirrors[1].global_position + Vector3(6.5, 5.0, 2.0), tr.light._mirrors[2].global_position + Vector3(0, 3.5, -8)])
+	out.append(["q_sun", tr.light._eye + Vector3(9.5, -2.0, 2.0), tr.light._eye + Vector3(0, -2.6, 0)])
+	out.append(["q_room", tr.site("sun") + Vector3(-5.2, 2.0, 0), tr.site("sun") + Vector3(-11, 0.8, -1.0)])
+	out.append(["q_whale", tr.whale.global_transform * Vector3(-11.5, 1.8, -3.0), tr.whale.global_position])
+	out.append(["q_whale2", tr.whale.global_transform * Vector3(0, 4.6, 2.4), tr.whale.global_transform * Vector3(0, 1.4, -5.0)])
+	out.append(["q_song", tr.song.mouth(2) - Trench.INTO.normalized() * 4.2 + Vector3(0, 1.2, 0), tr.song.mouth(2) + Vector3(0, 0.6, 0)])
+	out.append(["q_door", Trench.DOOR - Trench.INTO.normalized() * 11.0 + Vector3(0, -2.0, 0), Trench.DOOR])
+	out.append(["q_king", tr.king.global_position + Vector3(2.6, 0.8, -4.0), tr.king.global_position])
+	out.append(["q_tank", tr.tank.global_transform * Vector3(0.4, 1.9, 3.0), tr.tank.global_transform * Vector3(0, 1.2, 0)])
+	out.append(["q_player", tr.shells.global_transform * Vector3(0.7, 1.7, 2.3), tr.shells.global_transform * Vector3(0.6, 0.95, 0)])
+	for i: int in tr.tunes.size():
+		near.call("q_tune%d" % i, tr.tunes[i].global_position, Vector3(1.6, 0.9, 1.8))
 	out.append(["wrist", Vector3(-1, 2.2, 63), Vector3(-1, 1.2, 60)])
 	for q: Array in [["t_falls", Vector3(-14, 3.6, 62), Vector3(-24, -1.5, 67)], ["t_glow", Vector3(27, -4, 68), Vector3(40, -14, 73)], ["t_cryst", Vector3(-59, -14, 86), Vector3(-60, -22, 90)], ["t_sea", Vector3(-60, -19, 53), Vector3(-80, -17, 43)], ["isle", Vector3(-30, 2.0, 26), Vector3(4, 6, 50)], ["isle2", Vector3(20, 9, 88), Vector3(-10, 8, 60)], ["reef3", Vector3(26, -8, -14), Vector3(8, -12, -30)], ["reef4", Vector3(-24, -7, -20), Vector3(-10, -11, -34)], ["kelp2", Vector3(-62, -18, -50), Vector3(-46, -16, -70)], ["wreck3", Vector3(80, -18, -24), Vector3(66, -21, -12)], ["mead2", Vector3(-76, -6, -6), Vector3(-58, -11, 14)], ["ruins3", Vector3(22, -22, -90), Vector3(2, -26, -72)]]:
 		out.append(q)

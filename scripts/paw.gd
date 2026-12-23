@@ -59,6 +59,7 @@ var fake: Dictionary = {}            ## tests and pictures can press buttons her
 var _say_t: float = 0.0
 var _sign: String = ""
 var _sign_t: float = 0.0
+var handle: Handle = null             ## a lever, wheel, mirror... that this hand moves
 var dig_t: float = 0.0                ## above 0 while this hand is over something buried: then it scoops and never pushes you away
 var _behind: bool = false
 var _spin: Vector3 = Vector3.ZERO
@@ -165,7 +166,21 @@ func _can_grab() -> bool:
 	return n.y < FLOOR_Y or pos.y > player.head_pos().y - 0.40
 
 
+## While something carries you, your hands never touch rock.
+func solve_free(dt: float) -> void:
+	var to: Vector3 = target()
+	hand_vel = hand_vel.lerp((to - player.head_pos() - _last_local) / dt, 0.5)
+	_last_local = to - player.head_pos()
+	speed = hand_vel.length()
+	push = Vector3.ZERO
+	state = FREE
+	pos = to
+
+
 func solve(dt: float) -> void:
+	if handle != null:
+		solve_free(dt)
+		return
 	var to: Vector3 = target()
 	var local: Vector3 = to - player.head_pos()
 	hand_vel = hand_vel.lerp((local - _last_local) / dt, 0.5)
@@ -250,6 +265,8 @@ func buzz(amp: float, secs: float) -> void:
 
 ## Where the hand is drawn: free hands follow the controller exactly, planted ones stay on the rock.
 func shown() -> Vector3:
+	if handle != null:      # the hand stays on what it holds
+		return handle.point() + ctrl.global_basis.orthonormalized() * Vector3(-0.012 if left else 0.012, 0.03, 0.012)
 	var to: Vector3 = target()
 	return to if state == FREE and pos.distance_to(to) < 0.25 else pos
 
@@ -283,10 +300,10 @@ func handle_items(dt: float) -> void:
 	_behind = behind
 	if gear != null and not gear.locked and not grip:
 		_let_go_of_gear()
-	if grip_edge and held == null and gear == null and state != GRAB:
+	if grip_edge and held == null and gear == null and handle == null and state != GRAB:
 		_pick_up()
 	if trigger_edge:
-		if gear != null and gear.kind in ["boom", "hook", "drill", "detector", "scooter", "spear"]:
+		if gear != null and gear.kind in ["boom", "hook", "drill", "detector", "scooter", "spear", "net"]:
 			gear.use_start()
 		elif gear == null or gear.kind != "bag":
 			_pocket()
@@ -294,11 +311,15 @@ func handle_items(dt: float) -> void:
 		gear.use_end()
 	if held != null and not grip:
 		_let_go_of_stone()
+	if handle != null and not grip:
+		handle.drop()
 
 
 func _thing_near() -> bool:
 	if held != null or gear != null:
 		return false
+	if Handle.near(get_tree(), palm()) != null:
+		return true
 	if _bag_behind() or Chest.lid_near(get_tree(), palm()) != null:
 		return true
 	var g: Gear = Gear.nearest(get_tree(), palm(), 0.16)
@@ -313,6 +334,10 @@ func _bag_behind() -> bool:
 ## Grip picks up whatever is closest: your backpack over your shoulder, a tool, or a stone.
 func _pick_up() -> void:
 	if speed > 3.5:
+		return
+	var h: Handle = Handle.near(get_tree(), palm())
+	if h != null:
+		h.take(self)
 		return
 	if _bag_behind():
 		Game.worn.hold(self, false)
@@ -357,7 +382,7 @@ func _let_go_of_stone() -> void:
 	var into: Gear = Gear.bag_near(get_tree(), held.global_position, 0.26, self)
 	if into == null and _behind and Game.worn != null:   # dropped over your shoulder
 		into = Game.worn
-	if into != null and not held is Scroll and world_vel.length() < 3.5 and into.put_in(held.id, held.count) == 0:
+	if into != null and not (held is Scroll and not (held as Scroll).picture) and world_vel.length() < 3.5 and into.put_in(held.id, held.count) == 0:
 		held.collect()
 		Sfx.play("pocket", pos, -2.0)
 		buzz(0.5, 0.05)
@@ -376,7 +401,7 @@ func _pocket() -> void:
 
 ## Puts a loose thing into your backpack, wherever that is.
 func stow(it: Loose) -> void:
-	if it is Scroll:      # a scroll is read, not packed
+	if it is Scroll and not (it as Scroll).picture:      # a scroll is read, not packed
 		if it != held:
 			(it as Scroll).read_quickly()
 		return
@@ -493,7 +518,9 @@ func _fingers(dt: float) -> void:
 	var ok_sign: bool = t > 0.7 and g < 0.2
 	if ok_sign:
 		want = [0.80, 0.62, 0.0]   # pointer meets thumb, the other stays up
-	if gear != null or held != null:
+	if handle != null:
+		want = [0.7, 0.80, 0.80]
+	elif gear != null or held != null:
 		var k: float = 0.86 if gear != null and gear.kind != "boom" else 0.52
 		want = [0.6, maxf(0.30 + 0.6 * t if gear != null and gear.kind in ["hook", "drill", "scooter", "spear"] else k, t * 0.95), k]
 	elif state == GRAB:

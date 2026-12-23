@@ -15,6 +15,8 @@ static var _grip: PhysicsMaterial
 
 
 static func make(item: String) -> Loose:
+	if item.begins_with("pic_"):
+		return Scroll.make_picture(int(item.trim_prefix("pic_")))
 	var l: Loose = Loose.new()
 	l.id = item
 	return l
@@ -67,7 +69,7 @@ func _physics_process(dt: float) -> void:
 	if not freeze and get_contact_count() > 0:   # on the ground: come to rest quickly
 		linear_velocity *= exp(-5.0 * dt)
 		angular_velocity *= exp(-9.0 * dt)
-	if global_position.y < -110.0:
+	if global_position.y < -170.0:
 		collect()
 
 

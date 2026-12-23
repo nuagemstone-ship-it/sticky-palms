@@ -25,6 +25,7 @@ const ITEMS: Dictionary = {
 	"ruby": {"name": "Ruby", "value": 95, "color": Color(0.95, 0.28, 0.24)},
 	"star": {"name": "Starheart", "value": 150, "color": Color(0.55, 0.28, 0.95)},
 	"moon": {"name": "Moonstone", "value": 230, "color": Color(0.95, 0.91, 1.0)},
+	"aurora": {"name": "Aurora crystal", "value": 320, "color": Color(0.24, 0.95, 0.80)},
 	# treasure: comes in one size, and one of each belongs on the shelf in camp
 	"shell_a": {"name": "Fan shell", "value": 12, "color": Color(1.0, 0.69, 0.63), "rare": 0}, "shell_b": {"name": "Snail shell", "value": 16, "color": Color(0.78, 0.63, 1.0), "rare": 0},
 	"bottle": {"name": "Message in a bottle", "value": 22, "color": Color(0.37, 0.84, 0.63), "rare": 0}, "duck": {"name": "Bath duck", "value": 35, "color": Color(1.0, 0.85, 0.18), "rare": 0},
@@ -41,6 +42,11 @@ const ITEMS: Dictionary = {
 	"f_parrot": {"name": "Parrotfish", "value": 38, "color": Color(0.24, 0.80, 0.74)}, "f_bass": {"name": "Kelp bass", "value": 26, "color": Color(0.62, 0.74, 0.36)},
 	"f_lantern": {"name": "Lanternfish", "value": 44, "color": Color(0.56, 1.0, 0.92)}, "f_grouper": {"name": "Grouper", "value": 95, "color": Color(0.88, 0.44, 0.30)},
 	"f_moon": {"name": "Moonfish", "value": 160, "color": Color(0.82, 0.76, 1.0)}, "f_gold": {"name": "Goldfin", "value": 400, "color": Color(1.0, 0.80, 0.24)},
+	"f_jewel": {"name": "Jewel sprat", "value": 28, "color": Color(0.24, 0.74, 1.0)}, "f_hatchet": {"name": "Hatchetfish", "value": 52, "color": Color(0.80, 0.88, 0.96)}, "f_ribbon": {"name": "Ribbonfish", "value": 120, "color": Color(1.0, 0.44, 0.46)},
+	"f_ghost": {"name": "Ghost ray", "value": 140, "color": Color(0.84, 0.92, 1.0)}, "f_angler": {"name": "Lampfish", "value": 180, "color": Color(0.50, 0.38, 0.72)},
+	# music shells: they go straight to the shell player in camp
+	"tune_0": {"name": "Music shell", "value": 0, "color": Color(1.0, 0.48, 0.54)}, "tune_1": {"name": "Music shell", "value": 0, "color": Color(1.0, 0.72, 0.30)}, "tune_2": {"name": "Music shell", "value": 0, "color": Color(0.42, 0.88, 0.63)}, "tune_3": {"name": "Music shell", "value": 0, "color": Color(0.35, 0.69, 1.0)}, "tune_4": {"name": "Music shell", "value": 0, "color": Color(0.69, 0.50, 1.0)}, "tune_5": {"name": "Music shell", "value": 0, "color": Color(1.0, 0.88, 0.44)},
+	"kingscale": {"name": "Scale of the King", "value": 2500, "color": Color(1.0, 0.72, 0.26)},
 	# treasure maps, and the rock you find them in
 	"scroll": {"name": "Treasure scroll", "value": 0, "color": Color(1.0, 0.90, 0.66)}, "scroll2": {"name": "Silver scroll", "value": 0, "color": Color(0.82, 0.90, 1.0)},
 	"scroll3": {"name": "Golden scroll", "value": 0, "color": Color(1.0, 0.82, 0.30)}, "scrollrock": {"name": "Rock", "value": 0, "color": Color(0.80, 0.70, 0.54)},
@@ -49,10 +55,11 @@ const ITEMS: Dictionary = {
 	"heart_violet": {"name": "Violet heart", "value": 0, "color": Color(0.76, 0.52, 1.0)}, "heart_red": {"name": "Red heart", "value": 0, "color": Color(1.0, 0.42, 0.28)},
 }
 const TREASURE: Array[String] = ["shell_a", "shell_b", "bottle", "duck", "anchor", "compass", "vase", "teapot", "spyglass", "ring", "pearl", "musicbox", "doubloons", "mask", "goblet", "amulet", "trident", "crown"]
-const FISH: Array[String] = ["f_sprat", "f_stripe", "f_sunny", "f_bass", "f_puffer", "f_parrot", "f_lantern", "f_grouper", "f_moon", "f_gold"]
+const FISH: Array[String] = ["f_sprat", "f_stripe", "f_sunny", "f_bass", "f_puffer", "f_parrot", "f_lantern", "f_grouper", "f_moon", "f_gold", "f_jewel", "f_hatchet", "f_ribbon", "f_ghost", "f_angler"]
 ## How likely common, good, rare and royal finds are in each place.
 const LUCK: Dictionary = {"reef": [0.70, 0.27, 0.03, 0.0], "meadow": [0.58, 0.34, 0.08, 0.0], "cove": [0.80, 0.20, 0.0, 0.0], "kelp": [0.36, 0.44, 0.17, 0.03], "wreck": [0.18, 0.42, 0.33, 0.07], "ruins": [0.12, 0.36, 0.38, 0.14],
-	"falls": [0.35, 0.45, 0.17, 0.03], "glow": [0.25, 0.42, 0.27, 0.06], "crystal": [0.10, 0.36, 0.40, 0.14], "ember": [0.05, 0.30, 0.45, 0.20], "vault": [0.0, 0.20, 0.45, 0.35], "heart": [0.0, 0.15, 0.45, 0.40]}
+	"falls": [0.35, 0.45, 0.17, 0.03], "glow": [0.25, 0.42, 0.27, 0.06], "crystal": [0.10, 0.36, 0.40, 0.14], "ember": [0.05, 0.30, 0.45, 0.20], "vault": [0.0, 0.20, 0.45, 0.35], "heart": [0.0, 0.15, 0.45, 0.40],
+	"star": [0.05, 0.35, 0.45, 0.15], "bones": [0.0, 0.30, 0.50, 0.20], "vents": [0.0, 0.25, 0.50, 0.25], "hollow": [0.0, 0.30, 0.50, 0.20], "light": [0.0, 0.25, 0.50, 0.25], "dock": [0.0, 0.35, 0.45, 0.20], "abyss": [0.0, 0.10, 0.45, 0.45], "song": [0.0, 0.0, 0.40, 0.60]}
 const SIZE: Dictionary = {"s": 0.5, "b": 1.8}   ## small and big pieces, compared with a normal one
 ## hp = hits from a stone pickaxe, tier = how good a pickaxe it needs, sound = what it sounds like
 const ORES: Dictionary = {
@@ -61,6 +68,7 @@ const ORES: Dictionary = {
 	"frost": {"hp": 9.0, "tier": 2, "sound": "hit_glass"}, "opal": {"hp": 14.0, "tier": 3, "sound": "hit_glass"},
 	"ruby": {"hp": 16.0, "tier": 3, "sound": "hit_glass"}, "star": {"hp": 22.0, "tier": 4, "sound": "hit_glass"},
 	"moon": {"hp": 26.0, "tier": 4, "sound": "hit_glass"},
+	"aurora": {"hp": 24.0, "tier": 4, "sound": "hit_glass"},
 	"scrollrock": {"hp": 5.0, "tier": 1, "sound": "hit_rock"},      # any pickaxe will do
 	"heart_green": {"hp": 14.0, "tier": 2, "sound": "hit_glass"}, "heart_violet": {"hp": 22.0, "tier": 3, "sound": "hit_glass"}, "heart_red": {"hp": 26.0, "tier": 3, "sound": "hit_glass"},
 }
@@ -84,6 +92,7 @@ const GOODS: Dictionary = {
 	"detect2": {"name": "Deep detector", "cost": 450, "info": "beeps from 24 m away", "kind": "detector", "model": "detector_2", "reach": 24.0},
 	"spear1": {"name": "Speargun", "cost": 60, "info": "trigger shoots, 14 m", "kind": "spear", "model": "speargun", "reach": 14.0, "most": 1, "speed": 30.0},
 	"spear2": {"name": "Long speargun", "cost": 650, "info": "24 m, three at once", "kind": "spear", "model": "speargun_2", "reach": 24.0, "most": 3, "speed": 44.0},
+	"net": {"name": "Hand net", "cost": 40, "info": "live fish for the aquarium", "kind": "net", "model": "handnet"},
 	"scoot1": {"name": "Sea scooter", "cost": 350, "info": "hold trigger, it pulls you", "kind": "scooter", "model": "scooter", "speed": 9.5},
 	"scoot2": {"name": "Turbo scooter", "cost": 1100, "info": "hold on tight", "kind": "scooter", "model": "scooter_2", "speed": 15.0},
 	"fins1": {"name": "Swim fins", "cost": 180, "info": "stronger strokes", "kind": "up", "up": "fins", "step": 1, "model": "fins"},
@@ -93,7 +102,7 @@ const GOODS: Dictionary = {
 }
 ## The tabs of the shop: the level you need, and what it unlocks.
 const SHOP: Array = [
-	[1, ["pick1", "spear1", "detect1"]], [2, ["pick2", "bag2", "fins1"]], [4, ["scoot1", "lamp1", "boom1"]],
+	[1, ["pick1", "spear1", "detect1", "net"]], [2, ["pick2", "bag2", "fins1"]], [4, ["scoot1", "lamp1", "boom1"]],
 	[6, ["pick3", "bag3", "detect2"]], [9, ["hook", "spear2", "fins2"]], [12, ["pick4", "bag4", "scoot2"]], [16, ["drill", "boom2", "statue"]],
 ]
 const PICKS: Array[String] = ["", "pick1", "pick2", "pick3", "pick4"]
@@ -113,7 +122,7 @@ const FEEL: Dictionary = {
 }
 const UPS: Dictionary = {"lamp": 0, "fins": 0, "glider": 0, "statue": 0}
 ## Where you are in the adventure. hearts: 0 not found, 1 you have it, 2 on its stone in the Sunken City.
-const STORY: Dictionary = {"hunt": 0, "count": 0, "dig": -1, "gate": false, "won": false, "hearts": {}, "shelf": {}, "seen": {}, "chests": {}, "found": 0, "maps": [], "ask": {}, "owed": 0, "wall": {}}
+const STORY: Dictionary = {"hunt": 0, "count": 0, "dig": -1, "gate": false, "won": false, "hearts": {}, "shelf": {}, "seen": {}, "chests": {}, "deep": {}, "found": 0, "maps": [], "ask": {}, "owed": 0, "wall": {}}
 
 var coins: int = 0
 var level: int = 1
@@ -143,6 +152,8 @@ func fresh() -> void:
 # --- what things are worth ------------------------------------------------
 
 func base_id(id: String) -> String:
+	if id.begins_with("pic_"):      # a picture scroll knows which place it shows: pic_12
+		return "scroll"
 	return id if TREASURE.has(id) or FISH.has(id) else id.trim_suffix("_s").trim_suffix("_b")
 
 
@@ -397,7 +408,7 @@ func from_dict(d: Dictionary) -> void:
 		story["count"] = 0
 	var maps: Array = []
 	for m: Variant in story["maps"]:
-		if m is Array and (m as Array).size() == 2:
+		if m is Array and (m as Array).size() >= 2:
 			maps.append([int(m[0]), int(m[1])])
 	story["maps"] = maps
 	gear_saved = []

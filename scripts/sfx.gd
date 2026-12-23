@@ -3,7 +3,8 @@ extends Node
 ## Every cave has its own echo, and under water everything is muffled.
 
 const AMBIENCE: Dictionary = {"cove": "amb_camp", "falls": "amb_lake", "glow": "amb_grotto", "crystal": "amb_crystal", "ember": "amb_forge", "vault": "amb_deep", "heart": "amb_heart",
-	"reef": "amb_reef", "meadow": "amb_reef", "kelp": "amb_kelp", "wreck": "amb_wreck", "ruins": "amb_ruins", "blue": "amb_wreck"}
+	"reef": "amb_reef", "meadow": "amb_reef", "kelp": "amb_kelp", "wreck": "amb_wreck", "ruins": "amb_ruins", "blue": "amb_wreck",
+	"star": "amb_hollow", "bones": "amb_trench", "vents": "amb_trench", "hollow": "amb_hollow", "light": "amb_trench", "dock": "amb_trench", "abyss": "amb_trench", "song": "amb_hollow"}
 const ECHO: Dictionary = {"cove": 0.14, "falls": 0.24, "glow": 0.20, "crystal": 0.30, "ember": 0.22, "vault": 0.18, "heart": 0.34}
 const DRY: Array[String] = ["cove", "falls", "glow", "crystal", "ember", "vault", "heart"]
 var streams: Dictionary = {}

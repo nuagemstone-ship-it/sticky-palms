@@ -30,6 +30,11 @@ var _fade: MeshInstance3D
 var _fade_mat: StandardMaterial3D
 var _fade_a: float = 1.0
 var world: World
+var ride: Node3D = null             ## the submarine or the whale while it carries you
+var seat: Vector3 = Vector3.ZERO
+var _ride_yaw: float = 0.0
+var _ride_gap: Vector3 = Vector3.ZERO
+var _ride_was: Vector3 = Vector3.ZERO
 var _stroll: Vector3 = Vector3.ZERO
 var stick: Vector2 = Vector2.ZERO   ## the left stick: swims or walks
 var yaw: float = 0.0                ## which way your body faces
@@ -98,6 +103,7 @@ func head_pos() -> Vector3:
 
 
 func teleport(p: Vector3) -> void:
+	ride = null
 	origin.global_position += p - cam.global_position
 	body.global_position = p
 	velocity = Vector3.ZERO
@@ -144,7 +150,7 @@ func _process(dt: float) -> void:
 		_vr_move(dt)
 	_carry_all(dt)
 	_late(dt)
-	if body.global_position.y < -90.0:
+	if body.global_position.y < -160.0:
 		go_home()
 
 
@@ -205,6 +211,9 @@ func shove(at: Vector3, reach: float) -> void:
 func _vr_move(dt: float) -> void:
 	if not scripted:
 		_read_input(dt)
+	if ride != null:
+		_ridden(dt)
+		return
 	# your head moved in the real room: the body follows, or rock pushes you back
 	var want: Vector3 = cam.global_position - body.global_position
 	if want.length() > 2.0:
@@ -217,7 +226,10 @@ func _vr_move(dt: float) -> void:
 	var plants: Array[Paw] = []
 	var lift: Vector3 = Vector3.ZERO
 	for p: Paw in paws:
-		p.solve(dt)
+		if p.handle != null:      # a hand that turns a wheel or pumps does not push you about
+			p.solve_free(dt)
+		else:
+			p.solve(dt)
 		p.handle_items(dt)
 		if p.state == Paw.GRAB:
 			grabs.append(p)
@@ -271,6 +283,51 @@ func _vr_move(dt: float) -> void:
 			origin.global_position += _slide(velocity * dt + lift, true)
 
 
+# --- riding: the submarine and the whale ---------------------------------------------
+
+## Sit on something that moves. at = where your head goes, in its space.
+func board(n: Node3D, at: Vector3) -> void:
+	ride = n
+	seat = at
+	_ride_yaw = n.global_rotation.y
+	_ride_gap = cam.global_position - n.global_transform * at
+	_ride_was = n.global_transform * at
+	velocity = Vector3.ZERO
+	_contact = false
+
+
+func unboard(v: Vector3 = Vector3.ZERO) -> void:
+	ride = null
+	velocity = v
+	_push_t = 0.0
+	_powered = true
+	body.global_position = cam.global_position
+	for p: Paw in paws:
+		p.reset()
+
+
+## It carries you along and turns you with it, but never tilts you. You can still look and lean around.
+func _ridden(dt: float) -> void:
+	var y: float = ride.global_rotation.y
+	var by: float = wrapf(y - _ride_yaw, -PI, PI)
+	_ride_yaw = y
+	if absf(by) > 1e-6:
+		var o: Vector3 = _ride_was
+		origin.global_transform = Transform3D(Basis(Vector3.UP, by), o) * Transform3D(Basis.IDENTITY, -o) * origin.global_transform
+		yaw += by
+	var now: Vector3 = ride.global_transform * seat
+	var ease_: Vector3 = _ride_gap * (1.0 - exp(-7.0 * dt))      # slides you gently into the seat
+	_ride_gap -= ease_
+	origin.global_position += now - _ride_was - ease_
+	_ride_was = now
+	body.global_position = cam.global_position
+	in_water = world != null and world.water_level(cam.global_position) > cam.global_position.y
+	on_ground = false
+	for p: Paw in paws:
+		p.solve_free(dt)
+		p.handle_items(dt)
+
+
 ## Everything that happens while no hand is holding you.
 func _fly(dt: float) -> void:
 	_push_t += dt
@@ -320,7 +377,7 @@ func _swim(dt: float, level: float, deep: float) -> void:
 	var digging: bool = false
 	for p: Paw in paws:
 		motor = motor or (p.gear != null and p.gear.kind == "scooter" and p.trigger)
-		digging = digging or p.dig_t > 0.0
+		digging = digging or p.dig_t > 0.0 or p.handle != null
 	if not motor:
 		velocity *= exp(-((0.42 + 0.115 * velocity.length() / fins) * deep + (5.0 if digging else 0.0)) * dt)
 	var look: Vector3 = -cam.global_basis.z
@@ -331,7 +388,7 @@ func _swim(dt: float, level: float, deep: float) -> void:
 			var to: Vector3 = -p.gear.global_basis.z.normalized() * float(p.gear.info["speed"])
 			velocity = velocity.lerp(to, 1.0 - exp(-2.4 * dt))
 			continue
-		if p.pos.y > level or p.state == Paw.GRAB or p.dig_t > 0.0:
+		if p.pos.y > level or p.state == Paw.GRAB or p.dig_t > 0.0 or p.handle != null:
 			continue
 		if p.grip and p.held == null and (p.gear == null or p.gear.locked):
 			pull -= p.hand_vel.limit_length(5.0)
@@ -354,6 +411,8 @@ func _swim(dt: float, level: float, deep: float) -> void:
 		var want: float = 2.9 * fins
 		if velocity.dot(way) < want:
 			velocity += way * 6.0 * dt
+	if body.global_position.y < Trench.TOP:
+		velocity.y += world.trench.lift(body.global_position) * dt
 	if deep > 0.6:
 		velocity = velocity.limit_length(maxf(6.8 * fins, velocity.length() * exp(-2.0 * dt)) if not motor else 22.0)
 

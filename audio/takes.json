@@ -5,10 +5,12 @@
 "amb_forge": 0,
 "amb_grotto": 0,
 "amb_heart": 0,
+"amb_hollow": 0,
 "amb_kelp": 0,
 "amb_lake": 0,
 "amb_reef": 0,
 "amb_ruins": 0,
+"amb_trench": 0,
 "amb_wreck": 0,
 "beep": 0,
 "boing": 0,
@@ -58,6 +60,8 @@
 "pocket": 4,
 "pop": 3,
 "sell": 4,
+"sing": 0,
+"snap": 0,
 "spear_fire": 2,
 "spear_hit": 3,
 "splash": 3,
@@ -74,5 +78,6 @@
 "tool_away": 3,
 "tool_grab": 3,
 "tool_out": 3,
+"whale": 3,
 "whoosh": 3
 }

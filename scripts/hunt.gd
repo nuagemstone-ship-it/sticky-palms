@@ -3,7 +3,7 @@ extends Node3D
 ## The thread through the game: one hunt after another, each a bit further and deeper. The arrow on your left wrist points at it,
 ## the map in camp shows it, and it pays the moment it is done. After the last one there is always another buried treasure.
 
-## kind: scroll = break one out of a rock, dig = the red X on your scroll, trade = give the old stone what it wants, fish = with the speargun, mine = pick up ore, get = pick up a thing, shelf = something on the shelf, heart, see = go there, gate, won
+## kind: scroll = break one out of a rock, dig = the red X on your scroll, trade = give the old stone what it wants, fish = with the speargun, mine = pick up ore, get = pick up a thing, shelf = something on the shelf, heart, see = go there, gate, won, deep = a quest in the Midnight Trench
 const LIST: Array[Dictionary] = [
 	{"kind": "scroll", "say": "Break the scroll out of the\npale rock with your pickaxe", "pay": 40},
 	{"kind": "dig", "zone": "reef", "say": "Dig at the red X\nin the Coral Gardens", "pay": 60},
@@ -25,6 +25,14 @@ const LIST: Array[Dictionary] = [
 	{"kind": "heart", "tone": "red", "say": "Break the red heart free\nin Ember Deep (crystal pickaxe)", "pay": 600},
 	{"kind": "gate", "say": "Lay all four hearts on the\nstones in the Sunken City", "pay": 800},
 	{"kind": "won", "say": "Dive through the gate and\ntouch the Heart of the Sea", "pay": 3000},
+	{"kind": "see", "zone": "star", "say": "Dive through the hole under\nthe Heart of the Sea", "pay": 400},
+	{"kind": "deep", "what": "sub", "say": "Bring the old submarine\nback to life (The Old Dock)", "pay": 800},
+	{"kind": "deep", "what": "tank3", "say": "Bring 3 live fish to the\naquarium in camp (hand net)", "pay": 500},
+	{"kind": "deep", "what": "whale", "say": "Pull the whale free\nin Whale Hollow", "pay": 1000},
+	{"kind": "deep", "what": "beam", "say": "Wake the lighthouse and lead\nits light to the sun door", "pay": 1200},
+	{"kind": "mine", "item": "aurora", "n": 4, "say": "Mine 4 aurora crystals\nin the trench (starheart pickaxe)", "pay": 900},
+	{"kind": "deep", "what": "song", "say": "Play the five shells\ntheir own song back", "pay": 1200},
+	{"kind": "deep", "what": "king", "say": "Spear the King of the Abyss\nand hold on tight", "pay": 2500},
 ]
 const FAR: Array[String] = ["reef", "meadow", "kelp", "wreck", "ruins"]
 
@@ -245,7 +253,9 @@ func _aim() -> void:
 		"heart":
 			_goal = captain.global_position if h["tone"] == "gold" else (altars[h["tone"]] as Node3D).global_position
 		"see":
-			_goal = world.v3(world.data["rooms"][h["zone"]]["c"])
+			_goal = world.trench.mid(h["zone"]) if h["zone"] in Trench.ZONES else world.v3(world.data["rooms"][h["zone"]]["c"])
+		"deep":
+			_goal = world.trench.goal(str(h["what"]))
 		"gate":
 			_goal = Vector3(8, world.gate_y + 1.0, -78)
 			for c: String in Gate.COLORS:
@@ -307,6 +317,8 @@ func new_map(tier: int, from: String) -> int:
 	for m: Array in Game.story["maps"]:
 		if digs[int(m[0])].zone == want:
 			want = ""
+	if from in Trench.ZONES:
+		return _new_picture(tier)
 	if want == "":
 		want = FAR.pick_random() if from == "" or from in ["cove", "falls", "glow", "vault"] or randf() < 0.5 else from
 	var fit: Array[int] = []
@@ -315,7 +327,7 @@ func new_map(tier: int, from: String) -> int:
 			fit.append(k)
 	if fit.is_empty():
 		for k: int in digs.size():
-			if not digs[k].marked:
+			if not digs[k].marked and not digs[k].zone in Trench.ZONES:
 				fit.append(k)
 	var at: int = fit.pick_random()
 	if i <= 1:      # the very first one lies close to the way out
@@ -334,13 +346,35 @@ func new_map(tier: int, from: String) -> int:
 	return at
 
 
+## A scroll from the trench does not show the sea but a picture of the place. No arrow leads there.
+func _new_picture(tier: int) -> int:
+	var fit: Array[int] = []
+	for k: int in digs.size():
+		if digs[k].zone in Trench.ZONES and not digs[k].marked and ResourceLoader.exists(picture(k)):
+			fit.append(k)
+	if fit.is_empty():
+		return -1
+	var at: int = fit.pick_random()
+	(Game.story["maps"] as Array).append([at, maxi(tier, 1)])
+	digs[at].mark(true, maxi(tier, 1))
+	Sfx.play("discover", player.head_pos(), -6.0, 0.0)
+	banner("WHERE IS THIS?", "Somewhere in the trench a treasure lies at the red X.\nNo arrow this time. Keep the picture in your backpack.", Vector3.INF, 6.0)
+	Game.done()
+	return at
+
+
+func picture(k: int) -> String:
+	var p: Vector3 = digs[k].global_position
+	return "res://cave/riddle_%d_%d.png" % [roundi(absf(p.x)), roundi(absf(p.z))]
+
+
 ## The closest X you have a map for, in the place the hunt is about if there is one.
 func _best_map(zone: String) -> int:
 	var best: int = -1
 	var best_d: float = 1e9
 	for m: Array in Game.story["maps"]:
 		var k: int = int(m[0])
-		if k >= digs.size():
+		if k >= digs.size() or digs[k].zone in Trench.ZONES:      # down there you get a picture, no arrow: find it yourself
 			continue
 		var d: float = digs[k].global_position.distance_to(player.head_pos()) + (0.0 if zone == "" or digs[k].zone == zone else 1000.0)
 		if d < best_d:
@@ -358,6 +392,11 @@ func traded() -> void:
 func way_to(p: Vector3) -> Vector3:
 	var a: String = world.area_of(world.zone_at(player.head_pos()))
 	var b: String = world.area_of(world.zone_at(p))
+	if a == "trench":
+		return world.trench.way_to(p if b == a else (Vector3(8, -76, -78) if Game.story["won"] else world.trench.up_bell.global_position + Vector3.UP * 1.4))
+	if b == "trench" and not Game.story["won"]:      # the bell in camp is the only way down until the floor of the Heart opens
+		p = world.trench.down_bell.global_position + Vector3.UP * 1.4
+		b = "cove"
 	if a == b:
 		return p
 	var path: Array = _path(a, b)
@@ -372,7 +411,7 @@ func way_to(p: Vector3) -> Vector3:
 ## Where one place opens into the next.
 const DOORS: Dictionary = {"sea>cove": Vector3(0, -7.5, 30), "cove>sea": Vector3(0, -7.0, 34), "cove>falls": Vector3(-16, 2.6, 63.6), "falls>cove": Vector3(-26, -3.2, 67.8), "cove>glow": Vector3(16, 2.6, 63.6), "glow>cove": Vector3(26, -3.6, 68),
 	"falls>crystal": Vector3(-56, -9.6, 82), "crystal>falls": Vector3(-57, -25, 91), "crystal>ember": Vector3(-14, -45.5, 93), "ember>crystal": Vector3(-14, -45.5, 93), "glow>ember": Vector3(54, -25, 88), "ember>glow": Vector3(48, -36.5, 93.5), "crystal>vault": Vector3(-50, -31, 101.5), "vault>crystal": Vector3(-50, -31, 101.5),
-	"sea>heart": Vector3(8, -28, -78), "heart>sea": Vector3(8, -40, -78), "falls>sea": Vector3(-56, -19, 55), "glow>sea": Vector3(56, -26, 58)}
+	"sea>heart": Vector3(8, -28, -78), "heart>sea": Vector3(8, -40, -78), "falls>sea": Vector3(-56, -19, 55), "glow>sea": Vector3(56, -26, 58), "heart>trench": Vector3(8, -58, -78), "trench>heart": Vector3(8, -70, -78)}
 
 
 func _path(a: String, b: String) -> Array:
@@ -410,6 +449,8 @@ func shelved() -> void:
 
 
 func _picked(id: String, n: int) -> void:
+	if id.begins_with("tune_"):
+		return
 	var h: Dictionary = now()
 	if id.begins_with("heart_") and int((Game.story["hearts"] as Dictionary).get(id.trim_prefix("heart_"), 0)) == 0:
 		Game.story["hearts"][id.trim_prefix("heart_")] = 1
@@ -450,6 +491,9 @@ func check() -> void:
 				_done()
 		"won":
 			if Game.story["won"]:
+				_done()
+		"deep":
+			if (Game.story["deep"] as Dictionary).has(h["what"]) and (h["what"] != "sub" or int(Game.story["deep"]["sub"]) >= 3):
 				_done()
 
 

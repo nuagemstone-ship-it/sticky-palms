@@ -10,6 +10,7 @@ var tier: int = 0               ## 0 to 3: how good the treasure is at least
 var from: String = ""           ## where it was found
 var owed: bool = false          ## came from the old stone: you get it again if you lose it before you read it
 var spot: int = -1              ## which place it shows
+var picture: bool = false       ## a picture of the place instead of a map: it stays, and fits in your backpack
 var _open: float = 0.0
 var _bye: float = -1.0
 var _map: Node3D
@@ -25,9 +26,31 @@ static func make_map(t: int, where: String) -> Scroll:
 	return s
 
 
+## A picture you already looked at once.
+static func make_picture(k: int) -> Scroll:
+	var s: Scroll = Scroll.new()
+	s.spot = k
+	s.picture = true
+	s.id = "pic_%d" % k
+	s.counted = true
+	return s
+
+
 func take() -> void:
+	if picture and (spot >= Game.world.hunt.digs.size() or not Game.world.hunt.digs[spot].marked):      # its treasure is gone
+		super.take()
+		MeshLib.burst(get_parent(), global_position, Vector3.UP, 16, Color(1.0, 0.88, 0.52), 0.016, 1.2, 0.4, 0.9)
+		collect()
+		return
+	if picture and _map == null:
+		_unroll()
 	if spot < 0:
 		spot = Game.world.hunt.new_map(tier, from)
+		if spot < 0:      # you have all the pictures there are: it shows a place in the old sea
+			spot = Game.world.hunt.new_map(tier, "")
+		picture = Game.world.hunt.digs[spot].zone in Trench.ZONES
+		if picture:
+			id = "pic_%d" % spot
 		if owed:
 			Game.story["owed"] = 0
 		_unroll()
@@ -45,7 +68,7 @@ func read_quickly() -> void:
 
 func let_go(v: Vector3) -> void:
 	super.let_go(v)
-	_bye = 0.5
+	_bye = -1.0 if picture else 0.5
 
 
 func _unroll() -> void:
@@ -60,7 +83,7 @@ func _unroll() -> void:
 	var m: StandardMaterial3D = StandardMaterial3D.new()
 	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	m.cull_mode = BaseMaterial3D.CULL_DISABLED
-	m.albedo_texture = load("res://cave/map.png")
+	m.albedo_texture = load(Game.world.hunt.picture(spot) if picture else "res://cave/map.png")
 	m.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS_ANISOTROPIC
 	_sheet.material_override = m
 	_map.add_child(_sheet)
@@ -72,8 +95,9 @@ func _unroll() -> void:
 	var d: Vector3 = Game.world.hunt.digs[spot].global_position
 	var x: MeshInstance3D = Models.node("xmark", Hunt.map_at(d) * Vector3(WIDE, HIGH, 0) + Vector3(0, 0, 0.008), Vector3(PI * 0.5, 0, 0), Vector3.ONE * 0.045)
 	x.name = "X"
+	x.visible = not picture
 	_sheet.add_child(x)
-	var t: Label3D = MeshLib.text(World.NAMES[Game.world.hunt.digs[spot].zone], 0.044, Color(1.0, 0.90, 0.60))
+	var t: Label3D = MeshLib.text("Where is this?" if picture else World.NAMES[Game.world.hunt.digs[spot].zone], 0.044, Color(1.0, 0.90, 0.60))
 	t.position = Vector3(0, -0.232, 0.01)
 	_map.add_child(t)
 
@@ -87,7 +111,7 @@ func _process(dt: float) -> void:
 			MeshLib.burst(get_parent(), _map.global_position, Vector3.UP, 16, Color(1.0, 0.88, 0.52), 0.016, 1.2, 0.4, 0.9)
 			collect()
 			return
-	_open = move_toward(_open, 1.0 if _bye < 0.0 or _bye > 0.3 else 0.0, dt * (2.4 if _bye < 0.0 else 4.0))
+	_open = move_toward(_open, 1.0 if (_bye < 0.0 or _bye > 0.3) and (in_hand or not picture) else 0.0, dt * (2.4 if _bye < 0.0 else 4.0))
 	var k: float = smoothstep(0.0, 1.0, _open)
 	(get_child(0) as Node3D).visible = _open < 0.12
 	_map.visible = _open > 0.03

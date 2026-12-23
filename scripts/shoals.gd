@@ -16,6 +16,11 @@ const KINDS: Dictionary = {
 	"f_lantern": {"n": 10, "r": 1.00, "v": 0.9, "shy": 2.6, "size": 0.19, "in": {"ruins": 3, "wreck": 2, "glow": 1, "falls": 1}},
 	"f_grouper": {"n": 1, "r": 0.05, "v": 0.7, "shy": 3.0, "size": 0.82, "in": {"wreck": 2, "kelp": 2}},
 	"f_moon": {"n": 1, "r": 0.10, "v": 0.55, "shy": 3.6, "size": 0.50, "in": {"ruins": 2, "kelp": 1}},
+	"f_jewel": {"n": 26, "r": 1.40, "v": 1.3, "shy": 3.0, "size": 0.16, "in": {"star": 3, "hollow": 3, "light": 2, "abyss": 2, "bones": 1}},
+	"f_hatchet": {"n": 9, "r": 1.10, "v": 1.0, "shy": 2.8, "size": 0.23, "in": {"bones": 2, "dock": 2, "light": 1, "vents": 1}},
+	"f_ribbon": {"n": 2, "r": 0.90, "v": 0.8, "shy": 3.0, "size": 0.92, "in": {"star": 1, "light": 2, "hollow": 1, "vents": 1}},
+	"f_ghost": {"n": 3, "r": 1.60, "v": 1.1, "shy": 3.4, "size": 0.68, "in": {"star": 1, "hollow": 2, "bones": 1, "abyss": 1}},
+	"f_angler": {"n": 1, "r": 0.10, "v": 0.5, "shy": 2.6, "size": 0.48, "in": {"abyss": 4, "vents": 2, "dock": 1}},
 	"f_gold": {"n": 1, "r": 0.05, "v": 2.2, "shy": 6.0, "size": 0.50, "in": {"any": 1}},
 }
 
@@ -165,15 +170,34 @@ func hit(a: Vector3, b: Vector3) -> Array:
 	return out
 
 
-## Takes a fish out of its shoal. You get it as a thing you can hold.
-func catch_fish(s: Shoal, i: int) -> Loose:
-	var at: Vector3 = place(s, i)
+## The fish a net of this size would catch on its way from a to b: [shoal, number, place] or nothing.
+func scoop(a: Vector3, b: Vector3, r: float) -> Array:
+	for s: Shoal in all:
+		if not s.node.visible or s.node.global_position.distance_to(b) > float(s.info["r"]) * 2.4 + 1.5:
+			continue
+		for i: int in s.spots.size():
+			if s.spots[i].a >= 0.0:
+				var p: Vector3 = place(s, i)
+				if Geometry3D.get_closest_point_to_segment(p, a, b).distance_to(p) < r + minf(float(s.info["size"]) * 0.2, 0.12):
+					return [s, i, p]
+	return []
+
+
+## Takes a fish out of its shoal.
+func take_fish(s: Shoal, i: int) -> void:
 	var c: Color = s.spots[i]
+	var at: Vector3 = place(s, i)
 	s.spots[i] = Color(c.r, c.g, c.b, -1.0 - c.a)
 	s.node.multimesh.set_instance_custom_data(i, s.spots[i])
 	s.left -= 1
 	s.gone = BACK
 	fright(at, 7.0)
+
+
+## ... and gives it to you as a thing you can hold.
+func catch_fish(s: Shoal, i: int) -> Loose:
+	var at: Vector3 = place(s, i)
+	take_fish(s, i)
 	var l: Loose = Loose.make(s.kind)
 	l.freeze = true
 	world.add_child(l)

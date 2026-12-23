@@ -119,7 +119,7 @@ func _took(o: Node3D) -> void:
 	if not o is Loose or (o as Loose).in_hand or o is Scroll:
 		return
 	var l: Loose = o
-	if l.id.begins_with("heart_"):      # nobody can buy a heart of the sea: out it hops again
+	if l.id.begins_with("heart_") or l.id.begins_with("pic_"):      # nobody can buy a heart of the sea: out it hops again
 		l.linear_velocity = global_basis * Vector3(randf_range(-0.4, 0.4), 4.4, 2.6)
 		Sfx.play("no", l.global_position)
 		return
@@ -152,7 +152,7 @@ func _empty_bag(dt: float) -> void:
 	if not _bag.stuff.is_empty():
 		_bag_t = 0.05
 		var got: Array = _bag.take_out(maxi(1, ceili(_bag.count() / 45.0)))
-		if str(got[0]).begins_with("heart_"):
+		if str(got[0]).begins_with("heart_") or str(got[0]).begins_with("pic_"):
 			var h: Loose = Loose.make(got[0])
 			h.counted = true
 			get_parent().add_child(h)

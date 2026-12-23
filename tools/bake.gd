@@ -8,10 +8,13 @@ const SEA := "res://tools/raw/world/"
 
 func _init() -> void:
 	var only: String = OS.get_environment("ONLY")
-	if only != "models":
+	if only != "models" and only != "trench":
 		_cave()
 		_water()
-	if only != "cave":
+	if only != "models":
+		_rock("trench")
+		_rock("cave")
+	if only != "cave" and only != "trench":
 		_models()
 	quit()
 
@@ -32,8 +35,12 @@ func _cave() -> void:
 	var bodies: Resource = Resource.new()
 	bodies.set_meta("bytes", FileAccess.get_file_as_bytes(SEA + "bodies.bin"))
 	ResourceSaver.save(bodies, "res://cave/bodies.res", ResourceSaver.FLAG_COMPRESS)
-	var heads: Array = JSON.parse_string(FileAccess.get_file_as_string(SEA + "cave_chunks.json"))
-	var d: PackedFloat32Array = _floats(SEA + "cave.bin")
+
+
+## The rock itself: cave = the sea, the island and its caves, trench = the world below.
+func _rock(what: String) -> void:
+	var heads: Array = JSON.parse_string(FileAccess.get_file_as_string(SEA + what + "_chunks.json"))
+	var d: PackedFloat32Array = _floats(SEA + what + ".bin")
 	var root: StaticBody3D = StaticBody3D.new()
 	root.name = "Cave"
 	var o: int = 0
@@ -78,7 +85,7 @@ func _cave() -> void:
 		cs.owner = root
 	var ps: PackedScene = PackedScene.new()
 	ps.pack(root)
-	print("saved cave: ", ResourceSaver.save(ps, "res://cave/cave.scn", ResourceSaver.FLAG_COMPRESS))
+	print("saved ", what, ": ", ResourceSaver.save(ps, "res://cave/%s.scn" % what, ResourceSaver.FLAG_COMPRESS))
 	root.free()
 
 

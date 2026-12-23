@@ -7,7 +7,7 @@ var main: Node3D
 var pl: Player
 var w: World
 var fails: int = 0
-const PARTS: Array[String] = ["start", "land", "slopes", "climb", "swim", "scooter", "ways", "scroll", "dig", "shelf", "mine", "trade", "spear", "wall", "clam", "chest", "hearts", "gate", "saves", "economy", "gadgets", "lava", "reach", "drops", "hands", "restart"]
+const PARTS: Array[String] = ["start", "land", "slopes", "climb", "swim", "scooter", "ways", "scroll", "dig", "shelf", "mine", "trade", "spear", "wall", "bell", "sub", "drive", "beam", "whale", "song", "king", "net", "tunes", "riddle", "clam", "chest", "hearts", "gate", "saves", "economy", "gadgets", "lava", "reach", "drops", "hands", "restart"]
 
 
 func ok(n: String, good: bool, info: String = "") -> void:
@@ -749,6 +749,456 @@ func wall() -> void:
 	l.global_position = m.global_transform * Vector3(0.2, 1.1, 0.3)
 	await tick(6)
 	ok("the first fish of a kind goes on the wall and pays well", (Game.story["wall"] as Dictionary).has("f_puffer") and Game.coins == c + Game.value_of("f_puffer") * 4, "+%d" % (Game.coins - c))
+
+
+# --- the Midnight Trench ------------------------------------------------------------
+
+## Puts a hand on a handle and squeezes.
+func hold(i: int, h: Handle) -> void:
+	var p: Paw = pl.paws[i]
+	grip(i, false)
+	p.ctrl.global_position = h.global_transform * h.a.lerp(h.b, 0.5)
+	await tick(2)
+	for k: int in 12:      # the palm, not the wrist, has to be there
+		p.ctrl.global_position += h.global_transform * h.a.lerp(h.b, 0.5) - p.palm()
+		pl.velocity = Vector3.ZERO
+		await tick(1)
+	p.grip = true
+	p.grip_edge = true
+	await tick(2)
+	p.grip_edge = false
+
+
+## The hand that holds h moves to p in secs.
+func pull(i: int, to: Vector3, secs: float) -> void:
+	var c: Node3D = pl.paws[i].ctrl
+	var a: Vector3 = c.global_position
+	var n: int = maxi(1, int(secs / DT))
+	for k: int in n:
+		c.global_position = a.lerp(to, _ease((k + 1.0) / n))
+		await tick()
+
+
+func bell() -> void:
+	Game.story["won"] = false
+	var b: SeaBell = w.trench.down_bell
+	await be_at(b.global_transform * Vector3(0, 1.45, 0), 10)
+	ok("you fit into the diving bell in camp", b.inside() and w.shoals._free(pl.head_pos() + Vector3.DOWN * 0.3, 0.25))
+	await hold(1, b.lever.handle)
+	ok("the lever is in reach", b.lever.handle.paw == pl.paws[1])
+	await pull(1, b.lever.global_transform * Vector3(0, 0.45, 0.55), 0.6)
+	await tick(int(3.4 / DT))
+	grip(1, false)
+	ok("it takes you down to the trench", w.trench.up_bell.inside() and w._zone in Trench.ZONES, w._zone)
+	ok("and the arrow knows the way back up", w.hunt.way_to(World.HOME).distance_to(w.trench.up_bell.global_position) < 40.0)
+	idle_hands()
+	await tick(4)
+
+
+func sub() -> void:
+	Game.story["deep"].erase("sub")
+	Game.story["hunt"] = 21
+	Game.story["count"] = 0
+	var d: Dock = w.trench.dock
+	ok("the dock starts with the pump", d.step == 0 and not d.sub.working)
+	await be_at(d.global_transform * Vector3(-4.6, 3.1, -3.0), 6)
+	var h: Handle = d._pump
+	await be_at(h.global_transform * Vector3(1.35, 0.35, 0) + (d.global_basis * Vector3(0.35, 0, 0.55)), 4)
+	await hold(1, h)
+	ok("the pump arm is in reach", h.paw == pl.paws[1])
+	var mid: Vector3 = d._arm.global_position
+	var out: Vector3 = (h.point() - mid) * Vector3(1, 0, 1)
+	for k: int in 60:
+		if d.step > 0:
+			break
+		await pull(1, mid + out + Vector3.UP * (0.62 if k % 2 == 1 else -0.72), 0.28)
+	await tick(int(4.0 / DT))
+	grip(1, false)
+	await tick(2)
+	ok("pumping lifts the submarine", d.step == 1 and d._lift > 0.99, "step %d, %d strokes" % [d.step, int(d._strokes)])
+	for i: int in [0, 1, 2]:
+		var hw: Handle = d._holds[i]
+		await be_at(hw.global_transform * Vector3(0, 0.15, -0.55), 4)
+		await hold(1, hw)
+		var turns: int = 0
+		while not (d._press[i] > 0.66) and turns < 200 and hw.paw != null:
+			turns += 1
+			var a: float = atan2((hw.global_transform.affine_inverse() * hw.hand()).y, (hw.global_transform.affine_inverse() * hw.hand()).x) + 0.35
+			pl.paws[1].ctrl.global_position += hw.global_transform * Vector3(cos(a) * 0.22, sin(a) * 0.22, 0) - pl.paws[1].target()
+			await tick(2)
+		grip(1, false)
+		await tick(2)
+		ok("valve %d turns into the green" % (i + 1), d._is_good(i), "%.2f after %d steps" % [d._press[i], turns])
+	await tick(int(1.5 / DT))
+	ok("all three green: the levers come alive", d.step == 2, "%s" % [d._press])
+	for i: int in 3:
+		var l: Lever = d._levers[i]
+		await be_at(l.global_transform * Vector3(0.1, 0.85, 0.55), 4)
+		await hold(1, l.handle)
+		await pull(1, l.global_transform * Vector3(0, 0.40, 0.60), 0.35)
+		grip(1, false)
+		await tick(1)
+		if d.step == 3:
+			break
+	await tick(int(1.0 / DT))
+	ok("three levers and it is yours", d.step == 3 and d.sub.working, "%s" % [d._levers.map(func(q: Lever) -> float: return snappedf(q.value, 0.01))])
+	await tick(int(5.5 / DT))
+	ok("the hunt pays for it", int(Game.story["hunt"]) == 22, "hunt %d" % int(Game.story["hunt"]))
+
+
+func drive() -> void:
+	var s: Submarine = w.trench.dock.sub
+	if not s.working:
+		w.trench.dock._lift = 1.0
+		w.trench.dock.step = 3
+		s.global_transform = w.trench.dock._afloat
+		s.set_working(true)
+	await be_at(s.global_transform * (Submarine.SEAT + Vector3(0, 0.15, 0.1)), 4)
+	await hold(1, s._grips[1])
+	await tick(int(0.8 / DT))
+	ok("take the wheel and you sit in it", s.riding() and pl.head_pos().distance_to(s.global_transform * Submarine.SEAT) < 0.2, "%.2f m off" % pl.head_pos().distance_to(s.global_transform * Submarine.SEAT))
+	await hold(0, s._gas.handle)
+	ok("the other hand reaches the throttle", s._gas.handle.paw == pl.paws[0])
+	var from: Vector3 = s.global_position
+	await _in_boat(0, Vector3(0, 0.1, -0.55), 0.4)
+	grip(0, false)
+	await tick(int(2.0 / DT))
+	ok("push it and off you go", s.speed > 3.0 and s._gas.value < 0.3 and s.global_position.distance_to(from) > 2.0, "%.1f m/s, %.1f m" % [s.speed, s.global_position.distance_to(from)])
+	ok("you stay in the seat", pl.head_pos().distance_to(s.global_transform * Submarine.SEAT) < 0.25, "%.2f m off" % pl.head_pos().distance_to(s.global_transform * Submarine.SEAT))
+	var y: float = s.global_position.y
+	await _in_boat(1, Vector3(0, 0, 0.16), 0.3)
+	await tick(int(1.5 / DT))
+	ok("pull the wheel and it rises", s.global_position.y > y + 1.5, "%.1f m" % (s.global_position.y - y))
+	await _in_boat(1, Vector3(0.18, 0, -0.16), 0.3)
+	var r: float = s.rotation.y
+	await tick(int(1.2 / DT))
+	ok("move it to the right and it turns right", wrapf(s.rotation.y - r, -PI, PI) < -0.5, "%.2f rad" % wrapf(s.rotation.y - r, -PI, PI))
+	ok("you turn with it", s._grips[1].paw == pl.paws[1] and pl.head_pos().distance_to(s.global_transform * Submarine.SEAT) < 0.25)
+	var worst: float = 0.0
+	for k: int in int(14.0 / DT):      # full speed ahead, whatever is in the way
+		await tick()
+		worst = maxf(worst, 0.0 if w.shoals._free(s.global_position + Vector3.UP * 0.45, 0.9) else 1.0)
+	ok("it slides along the rock and never into it", w._zone in Trench.ZONES and (worst == 0.0 or _only_the_boat(s)), "%s" % w._zone)
+	touch_out(s)
+	await tick(3)
+	grip(1, false)
+	await tick(int(0.5 / DT))
+	ok("OUT lets you out, above the boat", not s.riding() and pl.ride == null and pl.head_pos().y > s.global_position.y + 1.0)
+	idle_hands()
+	await tick(int(3.0 / DT))
+	ok("without you it stops and waits", s.speed < 0.6 and (Game.story["deep"] as Dictionary).has("at"))
+
+
+func touch_out(s: Submarine) -> void:
+	s._out.press()
+
+
+func _only_the_boat(s: Submarine) -> bool:
+	var q: PhysicsShapeQueryParameters3D = PhysicsShapeQueryParameters3D.new()
+	var b: SphereShape3D = SphereShape3D.new()
+	b.radius = 0.9
+	q.shape = b
+	q.collision_mask = 1
+	q.exclude = [s._body.get_rid()]
+	q.transform.origin = s.global_position + Vector3.UP * 0.45
+	return get_world_3d().direct_space_state.intersect_shape(q, 1).is_empty()
+
+
+## Moves a hand by d, seen from the driver.
+func _in_boat(i: int, d: Vector3, secs: float) -> void:
+	var c: Node3D = pl.paws[i].ctrl
+	var n: int = maxi(1, int(secs / DT))
+	var b: Basis = pl.origin.global_basis.inverse() * (pl.ride.global_basis if pl.ride != null else Basis.IDENTITY)
+	for k: int in n:
+		c.position += b * d / n
+		await tick()
+
+
+func beam() -> void:
+	Game.story["deep"].erase("beam")
+	var l: Lighthouse = w.trench.light
+	ok("the lighthouse sleeps", not l.awake and not l.won)
+	await be_at(l._lever.global_transform * Vector3(0.1, 0.70, 0.35), 4)
+	await hold(1, l._lever.handle)
+	await pull(1, l._lever.global_transform * Vector3(0, 0.40, 0.62), 0.5)
+	await tick(4)
+	grip(1, false)
+	ok("the lever wakes it", l.awake and l._beams[0].visible)
+	for i: int in 3:
+		var h: Handle = l._holds[i][1]
+		var side: Vector3 = l._mirrors[i].global_transform * Vector3(1.75, 0.95, 0.85)
+		await be_at(side, 4)
+		ok("mirror %d can be reached" % (i + 1), w.shoals._free(pl.head_pos(), 0.2))
+		var steps: int = 0
+		while l._lit <= i + 1 and steps < 90:
+			steps += 1
+			if h.paw == null:
+				await be_at(l._mirrors[i].global_transform * Vector3(1.55, 0.95, 0.75), 2)
+				await hold(1, h)
+			var d: float = wrapf(l._right(i) - l._yaw[i], -PI, PI)
+			var c: Vector3 = pl.paws[1].target() - l._mirrors[i].global_position
+			await pull(1, pl.paws[1].ctrl.global_position + c.rotated(Vector3.UP, clampf(d, -0.35, 0.35)) - c, 0.12)
+			if steps % 3 == 0:
+				grip(1, false)
+				await tick(1)
+		grip(1, false)
+		await tick(2)
+		ok("mirror %d hands the light on" % (i + 1), l._lit > i + 1, "%d pulls" % steps)
+	ok("the sun door opens", l.won and bool(Game.story["deep"]["beam"]))
+	await tick(int(5.0 / DT))
+	var a: Vector3 = l._eye + Vector3(3.0, -2.8, 0)
+	ok("and you fit through it", ray(a, a + Vector3(-9.0, 0, 0)).is_empty() and l._open >= 1.0, "%s" % [ray(a, a + Vector3(-9.0, 0, 0)).get("position", "free")])
+
+
+func whale() -> void:
+	Game.story["deep"].erase("whale")
+	var h: Whale = w.trench.whale
+	ok("the whale is tied up", not h.free and h._left == Whale.ROPES)
+	for r: Dictionary in h._ropes:
+		var k: Handle = r["hold"]
+		var away: Vector3 = (k.global_position - h.global_position) * Vector3(1, 0, 1)
+		await be_at(k.global_position + away.normalized() * 0.55 + Vector3.UP * 0.35, 4)
+		await hold(1, k)
+		var held: bool = k.paw != null
+		var c: Node3D = pl.paws[1].ctrl
+		for t: int in int(3.0 / DT):
+			if r["hold"] == null:
+				break
+			c.global_position = c.global_position.lerp(pl.head_pos() + away.normalized() * 0.15 + Vector3.UP * 0.05, 0.05)
+			await tick()
+		grip(1, false)
+		await tick(2)
+		if not held or r["hold"] != null:
+			ok("rope", false, "held %s, pull %.2f" % [held, float(r["pull"])])
+	ok("all six ropes come loose", h.free and h._left == 0 and bool(Game.story["deep"]["whale"]))
+	for k: int in 12:      # swim along with it until it has come to rest
+		await be_at(h._hold.global_transform * Vector3(0.6, 3.2, -0.75), int(1.0 / DT))
+	await be_at(h._hold.global_transform * Vector3(0.15, 2.45, -1.0), 2)
+	pl.velocity = Vector3.ZERO
+	await hold(1, h._hold)
+	await tick(int(0.5 / DT))
+	ok("hold the rope on its back and you ride it", h.riding())
+	var from: Vector3 = h.global_position
+	var far: float = 0.0
+	var bad: int = 0
+	for t: int in int(20.0 / DT):
+		await tick()
+		far = maxf(far, h.global_position.distance_to(from))
+		if not w.shoals._free(pl.head_pos(), 0.18):
+			bad += 1
+	ok("it carries you a long way, never through rock", far > 40.0 and bad == 0 and h.riding(), "%.0f m, %d bad" % [far, bad])
+	grip(1, false)
+	await tick(int(0.4 / DT))
+	ok("let go and you are free", pl.ride == null)
+	idle_hands()
+
+
+func song() -> void:
+	Game.story["deep"].erase("song")
+	var s: Singing = w.trench.song
+	var a: Vector3 = Trench.DOOR - Trench.INTO.normalized() * 5.0
+	ok("the round door is shut", not ray(a, a + Trench.INTO.normalized() * 10.0).is_empty())
+	await be_at(s.mouth(2) - Trench.INTO.normalized() * 1.1 + Vector3.UP * 0.35, 4)
+	var wrong: bool = false
+	for r: int in 80:
+		if s.won:
+			break
+		var wait: int = 0
+		while s._play >= 0 and wait < int(9.0 / DT):
+			wait += 1
+			await tick()
+		if s.won:
+			break
+		var i: int = s.tune[s._you]
+		if s.round_ == 1 and not wrong:      # one mistake: it plays again
+			i = (i + 1) % 5
+			wrong = true
+		await _tap_at(s, i)
+	ok("play all three tunes back and the door opens", s.won and wrong, "round %d" % s.round_)
+	await tick(int(5.5 / DT))
+	ok("the way into the Singing Cave is free", ray(a, a + Trench.INTO.normalized() * 10.0).is_empty(), "%s" % [ray(a, a + Trench.INTO.normalized() * 10.0).get("position", "free")])
+	idle_hands()
+
+
+func _tap_at(s: Singing, i: int) -> void:
+	var c: Node3D = pl.paws[1].ctrl
+	await be_at(s.mouth(i) - Trench.INTO.normalized() * 0.85 + Vector3.UP * 0.30, 1)
+	c.global_position = s.mouth(i) + Vector3.UP * 0.62 - Trench.INTO.normalized() * 0.2
+	pl.paws[1].reset()
+	await tick(3)
+	for k: int in 40:
+		c.global_position += (s.mouth(i) - c.global_position).normalized() * 1.6 * DT
+		await tick()
+		if s._cool[i] > 0.0:
+			break
+	c.global_position = s.mouth(i) + Vector3.UP * 0.62 - Trench.INTO.normalized() * 0.2
+	pl.paws[1].reset()
+	await tick(int(0.36 / DT))
+
+
+func king() -> void:
+	Game.story["deep"].erase("king")
+	var k: King = w.trench.king
+	var g: Gear = Gear.make("spear1")
+	g.player = pl
+	w.add_child(g)
+	g.global_position = pl.head_pos()
+	g.hold(pl.paws[1], true)
+	var shots: int = 0
+	while k.gun == null and shots < 12:
+		shots += 1
+		await be_at(k.global_transform * Vector3(4.5, 0.6, -1.0), 1)
+		pl.cam.look_at(k.global_position)
+		hand(0, Vector3(-0.1, -0.3, 0))
+		aim_at(k.global_position)
+		await tick(3)
+		aim_at(k.global_position + k._vel * 0.12)
+		await fire()
+		await tick(int(0.5 / DT))
+	ok("the spear holds the king", k.gun == g and g.hook_state == 4, "%d shots" % shots)
+	pl.paws[0].grip = true
+	var from: Vector3 = pl.head_pos()
+	var far: float = 0.0
+	var secs: float = 0.0
+	while k.gun != null and secs < 40.0:
+		pl.paws[0].ctrl.global_position = pl.paws[1].ctrl.global_position + pl.cam.global_basis.x * -0.2
+		pl.paws[0].grip = true
+		pl.paws[1].ctrl.global_position = pl.head_pos() + (k.global_position - pl.head_pos()).normalized() * 0.4 + Vector3(0, -0.12, 0)
+		await tick()
+		secs += DT
+		far = maxf(far, pl.head_pos().distance_to(from))
+	grip(0, false)
+	ok("it drags you through the dark until it is tired", k.beaten and far > 12.0 and secs < 25.0, "%.0f m in %.0f s" % [far, secs])
+	var got: bool = false
+	for t: int in int(6.0 / DT):
+		await tick()
+		got = got or get_tree().get_nodes_in_group("loose").any(func(n: Node) -> bool: return (n as Loose).id == "kingscale")
+	ok("and gives you one of its scales", got)
+	await tick(int(1.0 / DT))
+	ok("the spear comes home", g.hook_state == 0)
+	g.leave()
+	g.queue_free()
+	for n: Node in get_tree().get_nodes_in_group("loose"):
+		if (n as Loose).id == "kingscale":
+			(n as Loose).collect()
+	idle_hands()
+	await tick(2)
+
+
+func net() -> void:
+	Game.story["deep"].erase("tank")
+	Game.story["deep"].erase("tank3")
+	var t: Aquarium = w.trench.tank
+	t._fill()
+	await be_at(t.global_transform * Vector3(0.6, 1.6, 1.4), int(2.5 / DT))
+	var g: Gear = gears("net")[0] if not gears("net").is_empty() else null
+	ok("a net leans at the aquarium", g != null and g.global_position.distance_to(t.global_position) < 2.5)
+	g.hold(pl.paws[1], true)
+	var tries: int = 0
+	for k: int in 40:
+		if g.alive != "":
+			break
+		var list: Array = w.shoals.all.filter(func(q: Shoals.Shoal) -> bool: return q.kind == ["f_stripe", "f_sprat", "f_sunny"][k % 3])
+		var s: Shoals.Shoal = list[k % list.size()]
+		var c: Vector3 = s.node.global_position
+		var from: Vector3 = c + Vector3(0, 0.25, 1.5)
+		if not w.shoals._free(from, 0.4) or not w.shoals._clear(from, c, 0.3):
+			continue
+		tries += 1
+		pl.teleport(from)
+		hand(0, Vector3(-0.1, -0.3, 0))
+		pl.paws[1].ctrl.global_basis = Basis.IDENTITY
+		hand(1, Vector3(0.1, -0.2, -0.2))
+		await tick(20)
+		for q: int in 45:      # glide in slowly, then scoop
+			pl.teleport(from.lerp(w.shoals.place(s, 0) + Vector3(-0.05, 0.25, 1.0), q / 45.0))
+			await tick()
+		for q: int in 30:
+			var i: int = 0
+			while s.spots[i].a < 0.0:
+				i += 1
+			pl.paws[1].ctrl.global_position += (w.shoals.place(s, i) - g.hoop()).limit_length(3.0 * DT)
+			await tick()
+			if g.alive != "":
+				break
+	ok("the net catches a fish alive", g.alive != "", "%s after %d tries" % [g.alive, tries])
+	await be_at(t.global_transform * Vector3(0.2, 2.2, 1.0), 3)
+	var was: int = Game.coins
+	pl.paws[1].ctrl.global_basis = Basis.looking_at(t.global_basis * Vector3(0, -0.5, -1), Vector3.UP)
+	pl.paws[1].ctrl.global_position = t.global_transform * Vector3(0.2, 2.1, 0.55)
+	await tick(10)
+	ok("dip it into the tank and the fish lives there", t.many() == 1 and g.alive == "" and t._swim.size() == 1 and Game.coins > was, "+%d" % (Game.coins - was))
+	for id: String in ["f_puffer", "f_parrot"]:
+		g.set_alive(id)
+		await tick(4)
+	ok("three fish: that is what the hunt wants", (Game.story["deep"] as Dictionary).has("tank3") and t.many() == 3)
+	await tick(int(2.0 / DT))
+	var out: bool = false
+	for f: Dictionary in t._swim:
+		var p: Vector3 = f["p"]
+		out = out or absf(p.x) > Aquarium.HALF.x + 0.01 or absf(p.y) > Aquarium.HALF.y + 0.01
+	ok("they swim about and stay in the water", not out)
+	g.leave()
+	g.queue_free()
+	idle_hands()
+	await tick(2)
+
+
+func tunes() -> void:
+	Game.story["deep"].erase("tunes")
+	var where: Array = []
+	for t: TuneShell in w.trench.tunes:
+		if is_instance_valid(t):
+			where.append(w.zone_at(t.global_position))
+	ok("six music shells are hidden, each somewhere else", where.size() == 6 and where.count("reef") == 1 and where.count("kelp") == 1 and where.count("ruins") == 1, "%s" % [where])
+	var t0: TuneShell = w.trench.tunes[0]
+	await be_at(t0.global_position + Vector3(0.1, 0.35, 0.55), 4)
+	ok("you hear it before you see it", t0._song.playing)
+	pl.paws[1].ctrl.global_position = t0.global_position
+	await tick(4)
+	pl.paws[1].ctrl.global_position += t0.global_position - pl.paws[1].palm()
+	await tick(12)
+	grip(1, true)
+	await tick(3)
+	grip(1, false)
+	await tick(3)
+	ok("take it and the song is yours", ShellPlayer.has_tune(0) and not is_instance_valid(t0))
+	var s: ShellPlayer = w.trench.shells
+	await be_at(s.global_transform * Vector3(0.7, 1.5, 0.8), 4)
+	pl.paws[1].ctrl.global_position = s._shells[0].global_position + Vector3.UP * 0.02
+	await tick(4)
+	ok("tap it in camp and it plays", s.now == 0 and s._sound.playing)
+	idle_hands()
+	await tick(int(1.0 / DT))
+	s.stop()
+
+
+func riddle() -> void:
+	Game.story["maps"] = []
+	for d: Dig in w.hunt.digs:
+		d.mark(false)
+	Game.worn.stuff.clear()
+	Game.worn.order.clear()
+	await be_at(w.trench.site("bell") + Vector3(0, 1.8, 3.0), 4)
+	var c: Scroll = Scroll.make_map(1, "bones")
+	w.add_child(c)
+	c.global_position = pl.head_pos() + Vector3(0.1, -0.2, -0.4)
+	c.freeze = true
+	await grab(c)
+	ok("a scroll from the trench is a picture of the place", c.picture and c.spot >= 0 and w.hunt.digs[c.spot].zone in Trench.ZONES and c._map != null, c.id)
+	w.hunt._aim()
+	ok("no arrow leads there", w.hunt.chasing < 0 or w.hunt.chasing != c.spot)
+	var k: int = c.spot
+	pl.paws[1].stow(c)
+	pl.paws[1].held = null
+	await tick(3)
+	ok("it fits into the backpack", Game.worn.stuff.has("pic_%d" % k), "%s" % Game.worn.stuff)
+	var l: Loose = Game.worn.spill(Vector3.ZERO)
+	ok("and comes out as the same picture", l is Scroll and (l as Scroll).spot == k and (l as Scroll).picture)
+	l.queue_free()
+	w.hunt.dug(w.hunt.digs[k])
+	w.hunt.digs[k].mark(false)
+	await tick(3)
 
 
 func dig() -> void:

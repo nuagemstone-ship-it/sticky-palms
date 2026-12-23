@@ -24,10 +24,10 @@ func _ready() -> void:
 	_dark.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	_dark.albedo_color = Color(0.09, 0.24, 0.28)
 	var t: Label3D = MeshLib.text("YOUR FISH" if fish else "TREASURES", 0.13 if fish else 0.15, Color(1, 0.86, 0.46))
-	t.position = Vector3(-0.20, 1.90, 0.075) if fish else Vector3(-0.55, 2.12, 0.05)
+	t.position = Vector3(-0.20, 2.06, 0.075) if fish else Vector3(-0.55, 2.12, 0.05)
 	add_child(t)
 	_text = MeshLib.text("", 0.10)
-	_text.position = Vector3(0.44, 1.895, 0.075) if fish else Vector3(0.75, 2.11, 0.05)
+	_text.position = Vector3(0.44, 2.055, 0.075) if fish else Vector3(0.75, 2.11, 0.05)
 	add_child(_text)
 	for i: int in list.size():
 		var id: String = list[i]
@@ -35,7 +35,7 @@ func _ready() -> void:
 		var box: AABB = m.mesh.get_aabb()
 		if fish:      # from the side, all about the same size
 			var k: float = minf(0.36 / box.size.z, 0.28 / box.size.y)
-			m.transform = Transform3D(Basis(Vector3.UP, PI * 0.5) * Basis.from_scale(Vector3.ONE * k), Vector3(-1.06 + 0.53 * (i % 5), 1.27 - 0.56 * (i / 5), 0.115)).translated_local(-box.get_center())
+			m.transform = Transform3D(Basis(Vector3.UP, PI * 0.5) * Basis.from_scale(Vector3.ONE * k), Vector3(-1.06 + 0.53 * (i % 5), 1.62 - 0.50 * (i / 5), 0.115)).translated_local(-box.get_center())
 			m.visibility_range_end = 14.0
 			add_child(m)
 			_slots[id] = m

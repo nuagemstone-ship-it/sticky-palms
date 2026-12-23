@@ -7,6 +7,8 @@ static var _cache: Dictionary = {}
 
 
 static func get_mesh(n: String) -> ArrayMesh:
+	if n.begins_with("loot_pic_"):
+		n = "loot_scroll"
 	if not _cache.has(n):
 		var m: ArrayMesh = load("res://models/%s.res" % n)
 		m.surface_set_material(0, MeshLib.material())

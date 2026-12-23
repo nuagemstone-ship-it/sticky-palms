@@ -46,6 +46,9 @@ var caught: Array[Loose] = []            ## speargun: the fish on the spear
 var _fly: Vector3 = Vector3.ZERO         # which way the spear is going, and how fast
 var _gone: float = 0.0                   # how far it went
 var _stuck: float = 0.0
+var _pin: Vector3 = Vector3.ZERO         # where the spear sits in the king
+var alive: String = ""                   ## hand net: the living fish in it
+var _fish: MeshInstance3D
 var _was: Vector3 = Vector3.INF
 
 
@@ -125,6 +128,13 @@ func _ready() -> void:
 			_solid(Vector3(0.34, 0.34, 0.56), Vector3(-0.19, 0.01, -0.12))
 			_bit = Models.node("scooter_prop", Vector3(-0.19, 0.01, 0.10))
 			_vis.add_child(_bit)
+		"net":
+			_solid(Vector3(0.05, 0.05, 0.72), Vector3(0, 0, -0.14))
+			_solid(Vector3(0.40, 0.05, 0.40), Vector3(0, 0, -0.66))
+			_fish = MeshInstance3D.new()
+			_fish.position = Vector3(0, -0.10, -0.68)
+			add_child(_fish)
+			set_alive(alive)
 		"boom":
 			_solid(Vector3(0.10, 0.10, 0.17) * float(info.get("size", 1.0)), Vector3.ZERO)
 	_apply()
@@ -192,7 +202,7 @@ func hold(p: Paw, drawn: bool) -> void:
 		if from_back:
 			at = Transform3D(b, p.pos + Vector3.DOWN * 0.1)
 		Sfx.play("leather", p.pos, -1.0)
-	elif drawn or kind in ["hook", "drill", "detector", "scooter", "spear"]:
+	elif drawn or kind in ["hook", "drill", "detector", "scooter", "spear", "net"]:
 		_goal = Transform3D.IDENTITY
 		_goal.origin = Vector3(0.0, 0.02, 0.0) if kind in ["hook", "drill"] else Vector3.ZERO
 		if kind == "scooter" and p.left:
@@ -260,12 +270,14 @@ func follow(dt: float) -> void:
 				_detect(dt)
 			elif kind == "scooter":
 				_scoot(dt)
+			elif kind == "net":
+				_net(dt)
 		BELT:
 			var b: Basis = Basis(Vector3.UP, player.yaw)
 			var tilt: Basis = Basis.from_euler(Vector3(0.10, PI, 1.2 if side == 0 else -1.2)) if kind == "pick" else Basis.from_euler(Vector3(-1.2, PI, 0))
 			if kind == "spear":
 				tilt = Basis.from_euler(Vector3(-0.42, PI, 0))
-			elif kind == "detector":
+			elif kind in ["detector", "net"]:
 				tilt = Basis.from_euler(Vector3(-0.30, PI, 0))      # hangs back along your hip, out of the way
 			elif kind == "scooter":
 				tilt = Basis.from_euler(Vector3(-0.25, PI, 0))
@@ -281,7 +293,7 @@ func follow(dt: float) -> void:
 ## Long and big things hang a bit further back.
 func _hang() -> Vector3:
 	match kind:
-		"detector": return Vector3(0, -0.06, 0.34)
+		"detector", "net": return Vector3(0, -0.06, 0.34)
 		"spear": return Vector3(-0.03 if side == 0 else 0.03, -0.02, 0.20)
 		"scooter": return Vector3(-0.40 if side == 0 else 0.02, -0.04, 0.36)
 	return Vector3.ZERO
@@ -297,9 +309,9 @@ func _process(dt: float) -> void:
 	if _fuse >= 0.0:
 		_burn(dt)
 	if state == LOOSE:
-		if global_position.y < -110.0:   # fell out of the world: the lost-and-found chest still has it
+		if global_position.y < -170.0:   # fell out of the world: the lost-and-found chest still has it
 			freeze = true
-			global_position = Vector3(0, -108, 0)
+			global_position = Vector3(0, -168, 0)
 		if hook_state != 0 and kind == "hook":
 			_unhook()
 
@@ -459,6 +471,8 @@ func dist(p: Vector3) -> float:
 			return Vector3(l.x, l.y, l.z - clampf(l.z, -0.25, 0.04)).length()
 		"spear":
 			return Vector3(l.x, l.y, l.z - clampf(l.z, -0.55, 0.14)).length()
+		"net":
+			return Vector3(l.x, l.y, l.z - clampf(l.z, -0.46, 0.24)).length()
 		"detector":
 			return Vector3(l.x, l.y - clampf(-l.z * 0.28, 0.0, 0.18) * -1.0, l.z - clampf(l.z, -0.62, 0.22)).length()
 		"scooter":
@@ -488,6 +502,12 @@ func use_start() -> void:
 				paw.buzz(0.8, 0.08)
 
 
+		"net":
+			if alive != "":      # it swims away
+				MeshLib.burst(get_parent(), hoop(), Vector3.UP, 10, Color(0.85, 0.99, 1.0), 0.022, 1.4, -1.0, 0.8)
+				set_alive("")
+				_tick = 1.0
+				Sfx.play("pop", hoop(), -6.0)
 		"spear":
 			if not caught.is_empty() and hook_state == 0:      # a fish hangs on it: into the backpack
 				paw.stow(caught[-1])
@@ -575,7 +595,16 @@ func _spear(dt: float) -> void:
 		var h: Dictionary = get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(a, b, 1))
 		if not h.is_empty():
 			b = h["position"]
-		for k: int in int(info["most"]) - caught.size():
+		var king: King = Game.world.trench.king
+		if king != null and king.hit(a, b):      # the biggest fish of all: it does not come to you, you go with it
+			for l: Loose in caught:
+				if is_instance_valid(l):
+					l.let_go(Vector3.ZERO)
+			caught.clear()
+			_pin = king.global_transform.affine_inverse() * Geometry3D.get_closest_point_to_segment(king.global_position, a, b).lerp(king.global_position, 0.35)
+			hook_state = 4
+			king.hook(self)
+		for k: int in (int(info["most"]) - caught.size() if hook_state == 1 else 0):
 			var f: Array = Game.world.shoals.hit(a, b)
 			if f.is_empty():
 				break
@@ -583,7 +612,9 @@ func _spear(dt: float) -> void:
 		_tip.global_basis = Basis.looking_at(_fly.normalized(), Vector3.UP if absf(_fly.normalized().y) < 0.95 else Vector3.RIGHT)
 		_tip.global_position += _fly * dt
 		_gone += _fly.length() * dt
-		if not h.is_empty():
+		if hook_state == 4:
+			pass
+		elif not h.is_empty():
 			_tip.global_position = (h["position"] as Vector3) + _tip.global_basis.z * 0.74
 			_stuck = 0.22
 			hook_state = 2
@@ -597,6 +628,10 @@ func _spear(dt: float) -> void:
 		if _stuck <= 0.0:
 			hook_state = 3
 			Sfx.play("hook_back", global_position, -10.0, 0.05, 1.3)
+	elif hook_state == 4:      # stuck in the king
+		var king: King = Game.world.trench.king
+		var at: Vector3 = king.global_transform * _pin
+		_tip.global_position = at + _tip.global_basis.z.normalized() * 0.5
 	elif hook_state == 3:
 		var heavy: bool = not caught.is_empty() and float(Shoals.KINDS[caught[0].id]["size"]) > 0.6
 		var to: Vector3 = home.origin - _tip.global_position
@@ -631,6 +666,55 @@ func _got(f: Array) -> void:
 	Sfx.play("spear_hit", f[2], 2.0, 0.05, 0.75 if float(s.info["size"]) > 0.6 else 1.0)
 	MeshLib.burst(get_parent(), f[2], Vector3.UP, 10, Color(0.85, 0.99, 1.0), 0.030, 1.8, -1.2, 0.9)
 	paw.buzz(1.0, 0.14)
+
+
+# --- the hand net: catches small fish alive, for the aquarium ----------------------
+
+func set_alive(f: String) -> void:
+	alive = f
+	if _fish == null:
+		return
+	_fish.visible = f != ""
+	if f != "":
+		_fish.mesh = Models.get_mesh("loot_" + f)
+		var big: Vector3 = _fish.mesh.get_aabb().size
+		_fish.scale = Vector3.ONE * minf(1.0, 0.30 / big[big.max_axis_index()])
+
+
+func hoop() -> Vector3:
+	return global_transform * Vector3(0, 0, -0.65)
+
+
+func _net(dt: float) -> void:
+	var at: Vector3 = hoop()
+	if alive != "":
+		_fish.rotation = Vector3(0, 0.5 * sin(Time.get_ticks_msec() * 0.011), 0.25 * sin(Time.get_ticks_msec() * 0.017))
+		_tick -= dt
+		if _tick <= 0.0:
+			_tick = randf_range(0.3, 1.2)
+			paw.buzz(0.3, 0.04)
+		_hook_to = at
+		return
+	if _hook_to.distance_to(at) > 2.0:
+		_hook_to = at
+	_tick -= dt
+	var f: Array = Game.world.shoals.scoop(_hook_to, at, 0.24)
+	_hook_to = at
+	if f.is_empty() or _tick > 0.0:
+		return
+	var s: Shoals.Shoal = f[0]
+	if float(s.info["size"]) > 0.6:
+		_tick = 1.0
+		paw.say("Too big!")
+		return
+	Game.world.shoals.take_fish(s, f[1])
+	set_alive(s.kind)
+	Sfx.play("splash", at, -8.0, 0.1, 1.5)
+	Sfx.play("ok", at, -8.0)
+	MeshLib.burst(get_parent(), at, Vector3.UP, 14, Color(0.85, 0.99, 1.0), 0.025, 1.6, -1.2, 0.9)
+	paw.buzz(1.0, 0.12)
+	paw.say(Game.name_of(s.kind) + "!", 1.8)
+	Game.dirty()
 
 
 func _unhook() -> void:

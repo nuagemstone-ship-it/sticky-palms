@@ -5,9 +5,10 @@ extends Node3D
 const STONE_RESPAWN: float = 120.0
 const SEAS: Array[String] = ["reef", "meadow", "kelp", "wreck", "ruins", "blue"]
 ## Which places can be seen from which. Everything else is not drawn. The open sea counts as one place.
-const NEXT: Dictionary = {"sea": ["cove"], "cove": ["sea", "falls", "glow"], "falls": ["cove", "crystal"], "glow": ["cove", "ember"], "crystal": ["falls", "ember", "vault"], "ember": ["crystal", "glow"], "vault": ["crystal"], "heart": ["sea"]}
+const NEXT: Dictionary = {"sea": ["cove"], "cove": ["sea", "falls", "glow"], "falls": ["cove", "crystal"], "glow": ["cove", "ember"], "crystal": ["falls", "ember", "vault"], "ember": ["crystal", "glow"], "vault": ["crystal"], "heart": ["sea", "trench"], "trench": ["heart"]}
 const NAMES: Dictionary = {"reef": "Coral Gardens", "meadow": "Seagrass Meadow", "kelp": "Kelp Forest", "wreck": "The Wreck", "ruins": "Sunken City", "blue": "The Big Blue", "cove": "Home Cove", "falls": "Echo Falls", "glow": "Glow Grotto",
-	"crystal": "Crystal Hall", "ember": "Ember Deep", "vault": "Smuggler's Hole", "heart": "Heart of the Sea"}
+	"crystal": "Crystal Hall", "ember": "Ember Deep", "vault": "Smuggler's Hole", "heart": "Heart of the Sea",
+	"star": "The Star Roof", "bones": "Bone Garden", "vents": "The Chimneys", "hollow": "Whale Hollow", "light": "Drowned Lighthouse", "dock": "The Old Dock", "abyss": "The Abyss", "song": "Singing Cave"}
 const HOME: Vector3 = Vector3(0, 0.9, 61)      ## the middle of the camp, on the beach of Home Cove
 
 var data: Dictionary
@@ -18,6 +19,7 @@ var shop: Shop
 var hunt: Hunt
 var shoals: Shoals
 var motes: Motes
+var trench: Trench
 var ready_to_play: bool = false
 var wreck_front: Node3D
 var wreck_back: Node3D
@@ -68,6 +70,14 @@ const WATER: Dictionary = {
 	"cove": [Color(0.060, 0.370, 0.440), Color(0.22, 0.62, 0.64), Color(0.030, 0.190, 0.260), Vector3(0.82, 0.96, 0.90), Vector3(0.30, 0.44, 0.52), 0.045],
 	"falls": [Color(0.050, 0.370, 0.500), Color(0.18, 0.62, 0.70), Color(0.024, 0.180, 0.300), Vector3(0.72, 0.96, 1.02), Vector3(0.26, 0.44, 0.60), 0.045],
 	"glow": [Color(0.030, 0.310, 0.310), Color(0.10, 0.54, 0.48), Color(0.014, 0.140, 0.180), Vector3(0.62, 1.00, 0.90), Vector3(0.22, 0.42, 0.52), 0.050],
+	"star": [Color(0.022, 0.056, 0.190), Color(0.06, 0.12, 0.38), Color(0.008, 0.016, 0.070), Vector3(0.84, 0.90, 1.18), Vector3(0.30, 0.32, 0.66), 0.032],
+	"bones": [Color(0.032, 0.120, 0.200), Color(0.08, 0.25, 0.38), Color(0.010, 0.040, 0.090), Vector3(0.90, 1.00, 1.08), Vector3(0.32, 0.42, 0.60), 0.032],
+	"vents": [Color(0.100, 0.034, 0.070), Color(0.06, 0.04, 0.16), Color(0.260, 0.080, 0.028), Vector3(1.18, 0.86, 0.76), Vector3(0.50, 0.30, 0.42), 0.027],
+	"hollow": [Color(0.016, 0.090, 0.200), Color(0.05, 0.22, 0.44), Color(0.005, 0.024, 0.080), Vector3(0.80, 0.98, 1.12), Vector3(0.26, 0.38, 0.62), 0.028],
+	"light": [Color(0.024, 0.130, 0.150), Color(0.08, 0.30, 0.30), Color(0.007, 0.040, 0.060), Vector3(0.96, 1.06, 0.96), Vector3(0.30, 0.48, 0.52), 0.030],
+	"dock": [Color(0.044, 0.086, 0.130), Color(0.10, 0.18, 0.26), Color(0.014, 0.030, 0.052), Vector3(1.06, 0.96, 0.86), Vector3(0.36, 0.40, 0.52), 0.033],
+	"abyss": [Color(0.040, 0.017, 0.125), Color(0.08, 0.05, 0.27), Color(0.012, 0.004, 0.044), Vector3(0.92, 0.80, 1.18), Vector3(0.34, 0.24, 0.60), 0.032],
+	"song": [Color(0.110, 0.034, 0.120), Color(0.22, 0.09, 0.26), Color(0.044, 0.012, 0.056), Vector3(1.12, 0.86, 1.10), Vector3(0.48, 0.30, 0.56), 0.042],
 	"heart": [Color(0.060, 0.170, 0.460), Color(0.16, 0.40, 0.76), Color(0.040, 0.080, 0.280), Vector3(0.74, 0.86, 1.14), Vector3(0.28, 0.30, 0.64), 0.042],
 }
 
@@ -78,7 +88,12 @@ func v3(a: Array) -> Vector3:
 
 func _ready() -> void:
 	Game.world = self
-	data = (load("res://cave/props.json") as JSON).data
+	data = ((load("res://cave/props.json") as JSON).data as Dictionary).duplicate()
+	for k: String in ["ores", "digs", "clams", "chests", "flora", "crystals"]:
+		data[k] = (data[k] as Array).duplicate()
+	trench = Trench.new()
+	trench.plan(self)
+	add_child(trench)
 	_solids = Models.json("solids")
 	_bodies = (load("res://cave/bodies.res") as Resource).get_meta("bytes")
 	var b: Dictionary = data["bodies"]
@@ -91,14 +106,17 @@ func _ready() -> void:
 	_paint = load("res://cave/paint.res")
 	_camp_root = Node3D.new()
 	add_child(_camp_root)
-	var cave: Node = (load("res://cave/cave.scn") as PackedScene).instantiate()
 	var rock: ShaderMaterial = _shader("cave")
 	rock.set_shader_parameter("caustic", load("res://cave/caustic.res"))
-	for c: Node in cave.get_children():
-		if c is MeshInstance3D:
-			(c as MeshInstance3D).material_override = rock
-			_chunks.append(c)
-	add_child(cave)
+	for part: String in ["cave", "trench"]:
+		var cave: Node = (load("res://cave/%s.scn" % part) as PackedScene).instantiate()
+		for c: Node in cave.get_children():
+			if c is MeshInstance3D:
+				(c as MeshInstance3D).material_override = rock
+				_chunks.append(c)
+		var hold: Node3D = Node3D.new()
+		hold.add_child(cave)      # both are called Cave: that is how ground() knows rock
+		add_child(hold)
 	_environment()
 	for o: Dictionary in data["ores"]:
 		var ore: Ore = Ore.new()
@@ -272,10 +290,10 @@ func _scatter(list: String, kinds: Array, reach: float) -> void:
 func _flora() -> void:
 	var kinds: Dictionary = {}
 	for d: Dictionary in data["flora"]:
-		if not kinds.has(d["m"]):
-			kinds[d["m"]] = [[] as Array[Transform3D], [] as Array[Color], [] as Array[Color]]
 		var n: Vector3 = v3(d["n"])
-		var m: String = d["m"]
+		var m: String = _kind(d["m"], v3(d["p"]))
+		if not kinds.has(m):
+			kinds[m] = [[] as Array[Transform3D], [] as Array[Color], [] as Array[Color]]
 		var up: Vector3 = Vector3.UP if m in ["kelp", "seagrass", "coral_table"] else (n if m in ["coral_shelf", "starfish"] else (n + Vector3.UP * 0.8).normalized())
 		var b: Basis = MeshLib.up_basis(up, float(d["y"])) if m != "coral_shelf" else _shelf(n)
 		(kinds[m][0] as Array[Transform3D]).append(Transform3D(b * Basis.from_scale(Vector3.ONE * float(d["s"])), v3(d["p"]) - n * 0.02))
@@ -283,7 +301,19 @@ func _flora() -> void:
 		var c: Color = Color(d["t"])
 		(kinds[m][2] as Array[Color]).append(Color(pow(c.r, 0.72), pow(c.g, 0.72), pow(c.b, 0.72)))
 	for m: String in kinds.keys():
-		_multi(Models.get_mesh(m), kinds[m][0], {"kelp": 50.0, "seagrass": 24.0, "coral_table": 46.0, "starfish": 20.0, "anemone": 28.0}.get(m, 36.0), kinds[m][1], kinds[m][2], Models.plain(m))
+		_multi(Models.get_mesh(m), kinds[m][0], {"kelp": 50.0, "seagrass": 24.0, "coral_table": 46.0, "starfish": 20.0, "anemone": 28.0}.get(m, 36.0), kinds[m][1], kinds[m][2], Models.get_mesh(m + "_far"))
+
+
+## The generator only says "a branching coral": which kind grows there is decided here, so no two patches look the same.
+const MIXED: Dictionary = {"coral_branch": ["coral_branch", "coral_finger", "coral_branch", "coral_soft", "coral_finger"], "coral_brain": ["coral_brain", "coral_bubble", "coral_brain"], "sponge_tube": ["sponge_tube", "sponge_tube", "sponge_barrel"],
+	"coral_fan": ["coral_fan", "coral_fan", "coral_rose"], "anemone": ["anemone", "anemone", "coral_rose", "urchin"]}
+
+
+static func _kind(m: String, p: Vector3) -> String:
+	if not MIXED.has(m):
+		return m
+	var list: Array = MIXED[m]
+	return list[posmod(roundi(sin(p.x * 0.55 + p.z * 0.31) * 3.1 + cos(p.z * 0.47) * 2.3 + p.x * 7.3 + p.z * 3.7), list.size())]
 
 
 static func _shelf(n: Vector3) -> Basis:   # shelves stick out of a wall and stay level
@@ -529,6 +559,8 @@ func _body(p: Vector3) -> int:
 
 ## The place a point belongs to.
 func zone_at(p: Vector3) -> String:
+	if p.y < Trench.TOP:
+		return trench.zone_at(p)
 	var b: int = _body(p)
 	if b == 254:
 		return "heart" if p.y < -33.0 else "ruins"
@@ -537,7 +569,7 @@ func zone_at(p: Vector3) -> String:
 
 ## The five parts of the open sea count as one place when it comes to what is drawn.
 func area_of(zone: String) -> String:
-	return "sea" if zone in SEAS else zone
+	return "sea" if zone in SEAS else ("trench" if zone in Trench.ZONES else zone)
 
 
 ## How high the water stands at p, or -INF where there is none.
@@ -549,7 +581,7 @@ func water_level(p: Vector3) -> float:
 
 
 func lava_level(p: Vector3) -> float:
-	if p.y > -54.0 or p.z < 0.0:
+	if p.y < -62.5 or p.y > -54.0 or p.z < 0.0:
 		return -INF
 	for w: Dictionary in data["water"]:
 		if int(w["lava"]) == 1:
@@ -711,7 +743,7 @@ func _camp() -> void:
 	_hz = tune.find_child("Hz", true, false)
 	_put(Station.make("chest", self), at.call(-5.6, 5.4), mid)
 	_put(Station.make("reset", self), at.call(-8.8, 5.8), mid)
-	_whale(at.call(4.6, -6.0), mid)
+	_whale(at.call(9.4, -6.2), mid)
 	hunt = Hunt.new()
 	hunt.world = self
 	add_child(hunt)
@@ -744,6 +776,9 @@ func _camp() -> void:
 	motes.player = player
 	add_child(motes)
 	hunt.start()
+	trench.build()
+	for i: int in 3:
+		await get_tree().physics_frame
 	_life()
 	_warm_up()
 	ready_to_play = true
@@ -759,12 +794,17 @@ func _life() -> void:
 			if not spots.has(z):
 				spots[z] = []
 			(spots[z] as Array).append(p)
+	for d: Dictionary in trench.data["lamps"]:
+		var z: String = trench.zone_at(v3(d["p"]))
+		if not spots.has(z):
+			spots[z] = []
+		(spots[z] as Array).append(v3(d["p"]))
 	shoals.fill(spots)
 	var i: int = 0
 	for d: Dictionary in data["flora"]:
 		if d["m"] in ["coral_brain", "sponge_tube", "anemone"]:
 			i += 1
-			if i % 23 == 0:
+			if i % 23 == 0 and float(d["p"][1]) > Trench.TOP:
 				motes.vent(v3(d["p"]) + v3(d["n"]) * 0.25)
 
 
@@ -886,9 +926,9 @@ func _cull(head: Vector3) -> void:
 		var r: String = g[3]
 		var reach: float = minf(float(g[2]) + 6.0, 90.0 if r == here else (46.0 if r in near else (26.0 if far.has(r) else 0.0)))
 		var d: float = (g[1] as Vector3).distance_to(head)
-		(g[0] as Node3D).visible = d < reach and (g[4] == null or d < 21.0)
+		(g[0] as Node3D).visible = d < reach and (g[4] == null or d < 15.0)
 		if g[4] != null:
-			(g[4] as Node3D).visible = d < reach and d >= 21.0
+			(g[4] as Node3D).visible = d < reach and d >= 15.0
 	_camp_root.visible = here == "cove" or (here in ["sea", "falls", "glow"] and head.distance_to(HOME) < 34.0)
 	_sea_top.visible = here in ["sea", "cove"]
 	_deep.visible = here in ["sea", "cove"]
