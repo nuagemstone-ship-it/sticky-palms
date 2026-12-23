@@ -303,3 +303,139 @@ func cart_shot() -> void:
 		await frames(1)
 	await frames(7)
 	await snap("cart")
+
+
+func reload() -> void:
+	main.yard.clear()
+	_me()
+	hand(1, Vector3(0.10, 0.50, 12.20), Vector3(-0.35, 0.05, -1))
+	hand(0, Vector3(-0.02, 0.36, 12.18), Vector3(-0.35, 0.35, -1))
+	await frames(2)
+	var g: Gun = give(1, "pistol") as Gun
+	await frames(16)
+	g._drop_mag()
+	g.chamber = false
+	g.locked_back = true
+	press(0, true)
+	var m: Item = Item.make("mag_pistol")
+	main.yard.add_child(m)
+	m.global_transform = Transform3D(pl.paws[0].aim(), pl.paws[0].shown())
+	m.take(pl.paws[0], "main")
+	await frames(18)
+	from(Vector3(-0.42, 0.56, 11.85), Vector3(0.03, 0.46, 12.2), 40)
+	await frames(3)
+	await snap("reload1")
+	pl.paws[0].empty()
+	pl.paws[1].empty()
+	g.queue_free()
+	m.queue_free()
+	for i: int in 2:
+		press(i, false)
+	# the pump, pulled back
+	hand(1, Vector3(0.12, 0.44, 12.40), Vector3(-0.3, 0.0, -1))
+	hand(0, Vector3(0.02, 0.46, 12.08), Vector3(0.0, 0, -1), Vector3(-0.8, 0.5, 0))
+	await frames(3)
+	var s: Gun = give(1, "shotgun") as Gun
+	await frames(10)
+	press(0, true)
+	s.take(pl.paws[0], "fore")
+	await frames(12)
+	press(1, true, true)
+	s.use(pl.paws[1], true)
+	await frames(26)
+	press(1, true, false)
+	for i: int in 9:
+		hand(0, Vector3(0.02, 0.46, 12.08) + Vector3(0.028, 0, 0.0955) * float(i + 1) / 9.0, Vector3(0.0, 0, -1), Vector3(-0.8, 0.5, 0))
+		await frames(1)
+	from(Vector3(-0.75, 0.70, 11.75), Vector3(0.05, 0.44, 12.2), 46)
+	await frames(2)
+	await snap("reload2")
+	pl.paws[0].empty()
+	pl.paws[1].empty()
+	s.queue_free()
+	for i: int in 2:
+		press(i, false)
+	# the revolver, open
+	hand(1, Vector3(0.10, 0.50, 12.20), Vector3(-0.35, 0.05, -1))
+	hand(0, Vector3(-0.06, 0.52, 12.26), Vector3(-0.35, 0.0, -1))
+	await frames(3)
+	var r: Gun = give(1, "revolver") as Gun
+	await frames(10)
+	r.mag = 0
+	r._flip()
+	press(0, true)
+	m = Item.make("mag_revolver")
+	main.yard.add_child(m)
+	m.global_transform = Transform3D(pl.paws[0].aim(), pl.paws[0].shown())
+	m.take(pl.paws[0], "main")
+	await frames(14)
+	from(Vector3(-0.42, 0.62, 11.88), Vector3(0.0, 0.52, 12.2), 40)
+	await frames(2)
+	await snap("reload3")
+	pl.paws[0].empty()
+	pl.paws[1].empty()
+	r.queue_free()
+	m.queue_free()
+	for i: int in 2:
+		press(i, false)
+
+
+func roof() -> void:
+	main.yard.clear()
+	main.yard.roof_dummy()
+	main.yard.roof_dummy()
+	main.yard.lift.position.y = 24.17
+	head(Vector3(-2.6, 24.8, -24.6), -32, -22)
+	hand(0, Vector3(-2.7, 24.55, -25.05), Vector3(0.4, 0, -1))
+	hand(1, Vector3(-2.25, 24.55, -25.0), Vector3(0.6, 0, -1))
+	from(Vector3(4.8, 27.0, -20.2), Vector3(-1.6, 23.0, -25), 66)
+	await frames(50)
+	await snap("roof")
+	head(Vector3(0.0, 24.85, -21.6), 180, -42)
+	pl.cam.global_transform = Transform3D(Basis(Vector3.UP, PI) * Basis(Vector3.RIGHT, deg_to_rad(-52)), Vector3(0.0, 24.85, -20.4))
+	pl.cam.current = true
+	pl.cam.fov = 86
+	hand(0, Vector3(0.3, 24.5, -20.05), Vector3(0, -0.3, 1))
+	hand(1, Vector3(-0.3, 24.5, -20.05), Vector3(0, -0.3, 1))
+	pl.yaw = PI
+	await frames(4)
+	await snap("roof_down")
+
+
+func desk() -> void:
+	from(Vector3(-0.9, 1.35, 4.6), Vector3(0.0, 0.55, 2.2), 60)
+	main.yard.clear()
+	main.yard.spawn(4)
+	await frames(60)
+	await snap("desk")
+	from(Vector3(-8.9, 1.35, 7.6), Vector3(-10.6, 1.25, 6.6), 74)
+	await frames(3)
+	await snap("settings")
+
+
+## Through your eyes: every gun held up to look down its sights.
+func sights() -> void:
+	main.yard.clear()
+	_me()
+	for id: String in ["pistol", "revolver", "smg", "shotgun", "rifle", "launcher"]:
+		var up: float = {"pistol": 0.092, "revolver": 0.112, "smg": 0.114, "shotgun": 0.092, "rifle": 0.140, "launcher": 0.125}[id]
+		head(Vector3(0, 0.62, 12.6), 0, 0)
+		var far: float = 0.42 if id in ["pistol", "revolver"] else 0.30
+		hand(1, Vector3(0.0, 0.62 - up, 12.6 - far), Vector3(0, 0, -1))
+		await frames(2)
+		var g: Gun = give(1, id) as Gun
+		await frames(14)
+		var f: Vector3 = g.d["fore"]
+		hand(0, Vector3(0.0, 0.62 - up, 12.6 - far) + f + Vector3(-0.01, 0, 0), Vector3(0.1, 0, -1), Vector3(-0.8, 0.5, 0) if not g.d.has("steady") else Vector3.UP)
+		press(0, true)
+		g.take(pl.paws[0], "fore")
+		await frames(12)
+		pl.cam.current = true
+		pl.cam.fov = 60
+		await frames(2)
+		await snap("eye_" + id)
+		pl.paws[0].empty()
+		pl.paws[1].empty()
+		g.queue_free()
+		press(0, false)
+		press(1, false)

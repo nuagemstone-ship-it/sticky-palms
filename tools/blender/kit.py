@@ -42,7 +42,7 @@ class Model:
             m = m @ Matrix.Diagonal((*scale, 1.0))
         bm.transform(m)
         bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
-        if m.determinant() < 0:
+        if bm.calc_volume(signed=True) < 0:
             bmesh.ops.reverse_faces(bm, faces=bm.faces)
         bm.faces.index_update()
         lay = {f: i for i, f in enumerate(bm.faces)}
@@ -71,7 +71,8 @@ class Model:
                 v.co.x *= taper[0]
                 v.co.z *= taper[1]
         if bevel > 0:
-            bmesh.ops.bevel(bm, geom=bm.edges, offset=bevel, segments=seg, affect="EDGES", profile=0.5)
+            sharp = [e for e in bm.edges if len(e.link_faces) == 2 and e.calc_face_angle(0.0) > 0.5]
+            bmesh.ops.bevel(bm, geom=sharp, offset=bevel, segments=seg, affect="EDGES", profile=0.5)
         if solid:
             self.solid.append((at, [s / 2 for s in size], r))
         return self.add(bm, color, at, r, **k)

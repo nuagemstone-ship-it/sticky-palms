@@ -163,7 +163,7 @@ def building(m):
     m.box((1.9, 2.4, 0.2), (cx, 1.2, cz + d / 2 + 0.02), RUST, 0.03)
     m.box((2.3, 0.2, 0.5), (cx, 2.55, cz + d / 2 + 0.2), ROOF, 0.03, solid=True)
     # the roof
-    m.box((w + 0.3, 0.3, d + 0.3), (cx, H + 0.02, cz), ROOF, 0.04, solid=True, cuts=5)
+    m.box((w + 0.3, 0.3, d + 0.3), (cx, H + 0.02, cz), "#8d7f7c", 0.04, solid=True, cuts=5)
     top = H + 0.17
     for s in ((-1, 0), (1, 0), (0, -1)):
         if s[0] < 0:          # open where the lift stops
@@ -221,7 +221,7 @@ def marks(m):
         for i, n in enumerate(row):
             x, z = item_spot(r, i)
             words(m, names[n], (x, 0, z + 0.62), 0.19, LINE)
-    for x, z, s in ((0, 1.0, "DUMMIES"), (19, 5.4, "RIP RIG"), (19, -5.0, "PRESS"), (20.5, -18.5, "WRECKING BALL"), (-26, 17.4, "CANNON"), (-15.5, 17.2, "CRASH TRACK"), (28.5, 17.4, "RANGE"), (-7.6, -22.3, "LIFT")):
+    for x, z, s in ((0, 0.2, "DUMMIES"), (19, 5.4, "RIP RIG"), (19, -5.0, "PRESS"), (20.5, -18.5, "WRECKING BALL"), (-26, 17.4, "CANNON"), (-15.5, 17.2, "CRASH TRACK"), (28.5, 17.4, "RANGE"), (-7.6, -22.3, "LIFT")):
         words(m, s, (x, 0, z), 0.62 if len(s) < 9 else 0.5, LINE)
     for i in range(1, 9):
         words(m, "%d" % (i * 5), (-23.2, 0, 12 - i * 5), 0.5, LINE)
@@ -335,7 +335,7 @@ def machines(m):
 def parts():
     m = Model("console")
     m.prism([(-0.34, 0.0), (0.30, 0.0), (0.26, 0.62), (-0.30, 0.86)], 1.9, (0, 0, 0), DARK, 0.03, metal=0.2)
-    m.box((1.8, 0.05, 0.60), (0, 0.765, 0.01), STEEL, 0.015, r=(23, 0, 0), metal=0.5)
+    m.box((1.8, 0.05, 0.60), (0, 0.765, 0.01), STEEL, 0.015, r=(-23, 0, 0), metal=0.5)
     m.box((2.0, 0.12, 0.8), (0, 0.06, 0), HAZ, 0.02)
     m.solid = [((0, 0.36, 0), [0.95, 0.37, 0.30], (0, 0, 0))]
     m.save(ground=0)

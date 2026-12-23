@@ -259,8 +259,9 @@ func _desk(at: Vector3, turn: float, keys: Array, width: float = 1.0) -> Node3D:
 	c.collision_layer = 1
 	c.collision_mask = 0
 	var m: MeshInstance3D = Mat.node("console")
+	m.rotation.y = PI                 # the low side is yours
 	c.add_child(m)
-	Mat.collide(c, "console")
+	Mat.collide(c, "console", Transform3D(Basis(Vector3.UP, PI), Vector3.ZERO))
 	c.position = at
 	c.rotation.y = turn
 	c.scale = Vector3.ONE

@@ -61,8 +61,8 @@ func _find() -> void:
 		if i.state != LOOSE or i == self:
 			continue
 		var v: Vector3 = i.global_position - from
-		if v.length() < 16.0 and v.normalized().dot(dir) > best:
-			best = v.normalized().dot(dir)
+		if v.length() < 16.0 and v.normalized().dot(dir) - 0.012 > best:      # bodies come first
+			best = v.normalized().dot(dir) - 0.012
 			target = i
 	if target == null:
 		Sfx.play("dry", from, -4.0)
