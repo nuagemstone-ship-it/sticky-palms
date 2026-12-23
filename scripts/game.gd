@@ -57,8 +57,11 @@ func _apply_steps() -> void:
 			tune[what] = set_[what][int(step[k])]
 
 
+var asleep: bool = false              ## while everything is being prepared nothing counts
+
+
 func score(what: String, n: int, at: Vector3) -> void:
-	if n <= 0:
+	if n <= 0 or asleep:
 		return
 	points += n
 	total += n
@@ -67,6 +70,8 @@ func score(what: String, n: int, at: Vector3) -> void:
 
 
 func tell(kind: String, info: Dictionary = {}) -> void:
+	if asleep:
+		return
 	stats[kind] = int(stats.get(kind, 0)) + 1
 	event.emit(kind, info)
 
@@ -81,6 +86,8 @@ func set_xray(on: bool) -> void:
 
 ## Keeps the highest value ever reached. True if this one is a new best.
 func record(key: String, v: float) -> bool:
+	if asleep:
+		return false
 	if v > float(best.get(key, 0.0)):
 		best[key] = snappedf(v, 0.01)
 		touch()

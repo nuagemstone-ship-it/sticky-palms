@@ -7,6 +7,7 @@ var _n: int = 0
 
 
 func _ready() -> void:
+	Game.asleep = true
 	var at: Array[MeshInstance3D] = []
 	for s: String in ["solid", "ground", "ink", "flame"]:
 		var m: MeshInstance3D = MeshInstance3D.new()
@@ -49,12 +50,13 @@ func _process(_dt: float) -> void:
 		Fx.casing(p, Vector3.ZERO, "casing")
 	if _n > 12:
 		Sfx.quiet = false
-		Game.points = _points
-		Game.touch()
 		if is_instance_valid(_d):
 			_d.queue_free()
 		queue_free()
 
 
 var _d: Dummy
-var _points: int = Game.points
+
+
+func _exit_tree() -> void:
+	Game.asleep = false

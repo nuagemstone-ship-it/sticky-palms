@@ -21,7 +21,7 @@ func _ready() -> void:
 	start(hz)
 	await frames(10)
 	var only: String = OS.get_environment("ONLY")
-	for n: String in ["moving", "climbing", "dummies", "pistol", "loading", "ripping", "cutting", "reactions", "organs", "pace", "xray", "yard", "machines", "saving"]:
+	for n: String in ["moving", "climbing", "dummies", "pistol", "loading", "ripping", "cutting", "reactions", "organs", "pace", "warm", "xray", "yard", "machines", "saving"]:
 		if (only == "" or only.split(",").has(n)) and has_method("t_" + n):
 			print("== ", n, " at ", hz, " Hz")
 			await call("t_" + n)
@@ -873,6 +873,17 @@ func t_saving() -> void:
 
 
 ## If the headset cannot keep up, small things are given up, one step at a time.
+func t_warm() -> void:
+	var p0: int = Game.points
+	var j0: Array[int] = main.yard.jobs.count.duplicate()
+	var s0: int = int(Game.stats.get("tear", 0))
+	var w: Warm = Warm.new()
+	w.player = pl
+	main.add_child(w)
+	await frames(30)
+	check("getting everything ready counts for nothing", Game.points == p0 and main.yard.jobs.count == j0 and int(Game.stats.get("tear", 0)) == s0 and not Game.asleep and not Sfx.quiet and not is_instance_valid(w))
+
+
 func t_pace() -> void:
 	var p: Pace = Pace.new()
 	add_child(p)

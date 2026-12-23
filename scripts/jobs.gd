@@ -3,15 +3,15 @@ extends Node3D
 ## The board on the right: three jobs at a time. Each one done brings points and a new one.
 
 const LIST: Array = [
-	["PISTOL: 3 HEADSHOTS", "shot", {"part": 2}, 3, 60],
+	["3 HEADSHOTS", "shot", {"part": 2}, 3, 60],
 	["PUSH ONE OFF THE HIGH BUILDING", "drop", {"height": 15.0}, 1, 100],
-	["RIP OFF 2 ARMS", "tear", {"arm": true}, 2, 80],
+	["RIP OFF 2 ARMS", "tear", {"arm": true, "how": "RIPPED OFF"}, 2, 80],
 	["BREAK 5 BONES", "break", {}, 5, 80],
 	["CUT ONE IN HALF AT THE WAIST", "slice", {"body": true}, 1, 120],
 	["OPEN A BODY SO YOU SEE THE BONES", "open", {}, 1, 80],
 	["THROW A BLADE INTO ONE", "stab", {"thrown": true}, 1, 120],
 	["FINISH 4 DUMMIES", "down", {}, 4, 120],
-	["RIP OFF A HEAD", "tear", {"part": 2}, 1, 100],
+	["RIP OFF A HEAD", "tear", {"part": 2, "how": "RIPPED OFF"}, 1, 100],
 	["ONE BULLET THROUGH TWO DUMMIES", "through", {}, 1, 150],
 	["MAKE 3 CUTS", "slice", {}, 3, 100],
 	["THROW ONE 15 METRES", "throw", {"far": 15.0}, 1, 120],
@@ -85,6 +85,8 @@ static func fits(j: Array, kind: String, info: Dictionary) -> bool:
 	if w.has("height") and float(info.get("height", 0.0)) < float(w["height"]):
 		return false
 	if w.has("far") and float(info.get("far", 0.0)) < float(w["far"]):
+		return false
+	if w.has("how") and str(info.get("how", "")) != str(w["how"]):
 		return false
 	if w.has("thrown") and not bool(info.get("thrown", false)):
 		return false

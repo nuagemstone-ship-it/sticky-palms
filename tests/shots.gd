@@ -547,3 +547,24 @@ func organs() -> void:
 	await snap("half1")
 	await frames(60)
 	await snap("half2")
+
+
+## Every blade and tool in the hand, seen from the side.
+func tools() -> void:
+	main.yard.clear()
+	_me()
+	for id: String in ["knife", "machete", "sword", "axe", "bat", "crowbar", "hammer", "pan", "grenade", "charge", "thruster", "balloon", "nailgun", "force", "organ_brain", "organ_heart"]:
+		_me()
+		hand(1, Vector3(0.16, 0.46, 12.20), Vector3(-0.15, 0.15, -1), Vector3(0, 1, 0))
+		hand(0, Vector3(-0.35, 0.10, 12.45), Vector3(0, -0.6, -1))
+		await frames(2)
+		var g: Item = give(1, id)
+		await frames(18)
+		from(Vector3(-0.42, 0.66, 11.72), Vector3(0.14, 0.50, 12.12), 44)
+		await frames(3)
+		await snap("tool_" + id)
+		pl.paws[1].empty()
+		if is_instance_valid(g):
+			g.queue_free()
+		press(1, false)
+		await frames(2)
