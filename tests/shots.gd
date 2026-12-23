@@ -45,6 +45,24 @@ func _ready() -> void:
 			w.trench.light.won = true
 			w.trench.light._open = 0.6
 			w.trench.light._show()
+		if (v[0] as String).begins_with("q_drive"):
+			w.trench.dock.step = 3
+			w.trench.dock.sub.set_working(true)
+			w.trench.dock.sub.global_basis = Basis.IDENTITY
+			w.trench.dock.sub.global_position = v[1] - Submarine.SEAT.rotated(Vector3.UP, atan2(-(v[2] - v[1]).x, -(v[2] - v[1]).z))
+			w.trench.dock.sub.rotation.y = atan2(-(v[2] - v[1]).x, -(v[2] - v[1]).z)
+		if v[0] == "q_boat":
+			w.trench.dock.step = 3
+			w.trench.dock.sub.set_working(true)
+			w.trench.dock.sub.global_transform = Transform3D(Basis(Vector3.UP, 0.0), w.trench.path[41])
+		if v[0] == "q_ride":
+			w.trench.whale.free = true
+			w.trench.whale._at = 14.0
+			w.trench.whale.global_position = w.trench.path[14]
+			var f: Vector3 = w.trench.path[15] - w.trench.path[14]
+			w.trench.whale.rotation = Vector3(0, atan2(-f.x, -f.z), 0)
+			v[1] = w.trench.whale.global_transform * Vector3(0, 2.48, -0.65)
+			v[2] = w.trench.whale.global_transform * Vector3(0, 1.6, -8)
 		if v[0] == "q_tank":
 			Game.story["deep"]["tank"] = {"f_sprat": 3, "f_stripe": 2, "f_sunny": 1, "f_puffer": 1, "f_parrot": 1, "f_jewel": 3, "f_gold": 1}
 			w.trench.tank._fill()
@@ -162,6 +180,12 @@ func _things(w: World) -> Array:
 	out.append(["q_king", tr.king.global_position + Vector3(2.6, 0.8, -4.0), tr.king.global_position])
 	out.append(["q_tank", tr.tank.global_transform * Vector3(0.4, 1.9, 3.0), tr.tank.global_transform * Vector3(0, 1.2, 0)])
 	out.append(["q_player", tr.shells.global_transform * Vector3(0.7, 1.7, 2.3), tr.shells.global_transform * Vector3(0.6, 0.95, 0)])
+	for v: Array in [["q_drive", 24], ["q_drive2", 40], ["q_drive3", 8]]:
+		var here: Vector3 = tr.path[v[1]]
+		var to: Vector3 = tr.path[(int(v[1]) + 3) % tr.path.size()]
+		out.append([v[0], here + Submarine.SEAT.rotated(Vector3.UP, atan2(-(to - here).x, -(to - here).z)), here + Submarine.SEAT.rotated(Vector3.UP, atan2(-(to - here).x, -(to - here).z)) + (to - here) * Vector3(1, 0.0, 1) + Vector3(0, -2.0, 0)])
+	out.append(["q_boat", tr.path[41] + Vector3(-3.6, 1.9, -5.2), tr.path[41] + Vector3(0, 0.4, 0)])
+	out.append(["q_ride", tr.path[14], tr.path[17]])
 	for i: int in tr.tunes.size():
 		near.call("q_tune%d" % i, tr.tunes[i].global_position, Vector3(1.6, 0.9, 1.8))
 	out.append(["wrist", Vector3(-1, 2.2, 63), Vector3(-1, 1.2, 60)])

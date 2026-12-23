@@ -27,6 +27,7 @@ var _spin: float = 0.0
 var _bump: float = 0.0
 var _save: float = 0.0
 var _t: float = 0.0
+var _dials: Array[Label3D] = []
 
 
 func _ready() -> void:
@@ -68,7 +69,7 @@ func _ready() -> void:
 	hull.add_child(_out)
 	_out.pressed.connect(leave)
 	_light = SpotLight3D.new()
-	_light.position = Vector3(0, 0.6, -1.9)
+	_light.position = Vector3(0, 0.1, -2.7)
 	_light.light_color = Color(1.0, 0.95, 0.80)
 	_light.light_energy = 0.0
 	_light.spot_range = 34.0
@@ -76,6 +77,13 @@ func _ready() -> void:
 	_light.spot_attenuation = 0.7
 	_light.light_cull_mask = 0xFFFFF & ~Models.HANDS
 	hull.add_child(_light)
+	for x: float in [-0.52, 0.52]:      # speed on the left, how deep you are on the right
+		var l: Label3D = MeshLib.text("", 0.052, Color(0.55, 1.0, 0.85))
+		l.line_spacing = -8.0
+		l.transform = Transform3D(Basis(Vector3.RIGHT, -0.35), Vector3(x, 0.505, -0.580))
+		l.visibility_range_end = 8.0
+		hull.add_child(l)
+		_dials.append(l)
 	_body = AnimatableBody3D.new()
 	_body.sync_to_physics = false
 	for q: Array in Models.json("solids")["sub"]:
@@ -95,7 +103,9 @@ func set_working(on: bool) -> void:
 		h.live = on
 	_gas.handle.live = on
 	_out.visible = on
-	_light.light_energy = 2.2 if on else 0.0
+	_light.light_energy = 3.4 if on else 0.0
+	_dials[0].text = "0\nm/s" if on else ""
+	_dials[1].text = "%d\nm deep" % roundi(-global_position.y) if on else ""
 
 
 func riding() -> bool:
@@ -164,6 +174,8 @@ func _process(dt: float) -> void:
 	_prop.rotation.z = _spin
 	_noise(here, dt)
 	if here:
+		_dials[0].text = "%d\nm/s" % roundi(speed)
+		_dials[1].text = "%d\nm deep" % roundi(-global_position.y)
 		_save -= dt
 		if _save <= 0.0:
 			_save = 6.0
