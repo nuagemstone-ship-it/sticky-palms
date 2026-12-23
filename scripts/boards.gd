@@ -2,7 +2,7 @@ class_name Boards
 extends RefCounted
 ## The boards in camp. Pictures in frames with a few big words, no walls of text. Everything you read is a real object.
 
-const LOW: float = 0.14   ## boards start close to the ground, because you are a small mole
+const LOW: float = 0.14   ## boards start close to the ground, because you are small
 const GOLD: Color = Color(1.0, 0.82, 0.32)
 const PICK_COLORS: Array[Color] = [Color.WHITE, Color(0.72, 0.66, 0.60), Color(0.62, 0.72, 0.90), Color(0.36, 0.88, 0.98), Color(1.0, 0.50, 0.82)]
 
@@ -68,11 +68,11 @@ static func paint(d: MeshInstance3D, c: Color) -> void:
 	d.material_override = _flat[c]
 
 
-static func _hand(bend: Array[float], turn: Vector3, size: float) -> HandModel:
+static func _hand(bend: Array[float], turn: Vector3, size: float, lean: float = 0.0) -> HandModel:
 	var h: HandModel = HandModel.new()
 	h.build(true)
 	h.pose(bend, 9.0)
-	h.basis = Basis.from_euler(turn) * Basis.from_scale(Vector3.ONE * size)
+	h.basis = Basis(Vector3.RIGHT, lean) * Basis.from_euler(turn) * Basis.from_scale(Vector3.ONE * size)
 	return h
 
 
@@ -87,13 +87,13 @@ static func help() -> Node3D:
 		var at: Vector3 = Vector3(0, 0.075, 0.115)
 		match i:
 			0:
-				var h: HandModel = _hand([0.0, 0.05, 0.05], Vector3(0.15, 0.5, -PI * 0.5), 0.95)
-				h.position = at + Vector3(-0.09, -0.005, 0.0)
+				var h: HandModel = _hand([0.0, 0.05, 0.05], Vector3(0.0, 0.35, -PI * 0.5), 1.0, 0.95)
+				h.position = at + Vector3(-0.055, 0.010, 0.03)
 				f.add_child(h)
-				f.add_child(MeshLib.new().box(MeshLib.at(at + Vector3(0, -0.075, 0)), Vector3(0.36, 0.035, 0.13), Color(0.20, 0.36, 0.10)).ink(0.004).node())
+				f.add_child(MeshLib.new().box(MeshLib.at(at + Vector3(0, -0.055, -0.02), Vector3.ONE, Vector3(0.5, 0, 0)), Vector3(0.40, 0.030, 0.17), Color(0.20, 0.36, 0.10)).ink(0.004).node())
 			1:
 				f.add_child(Models.node("rope", at + Vector3(0.0, 0.135, 0), Vector3.ZERO, Vector3(1.5, 0.27, 1.5)))
-				var h: HandModel = _hand([0.45, 0.72, 0.72], Vector3(-0.35, 0.2, 0.0), 0.95)
+				var h: HandModel = _hand([0.45, 0.72, 0.72], Vector3(-0.35, 0.75, 0.0), 1.05)
 				h.position = at + Vector3(-0.030, 0.045, 0.0)
 				f.add_child(h)
 			2:

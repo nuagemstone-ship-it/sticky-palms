@@ -362,7 +362,7 @@ func banner(big: String, small: String, at: Vector3 = Vector3.INF, secs: float =
 	_banners.append([n, secs, 0.0])
 
 
-## The map of the sea in camp: a red pin on your hunt, a small mole where you are, and what to do.
+## The map of the sea in camp: a red pin on your hunt, a small glowing crystal where you are, and what to do.
 func board() -> Node3D:
 	_map = Node3D.new()
 	var wood: Color = Color(0.36, 0.17, 0.06)

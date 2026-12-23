@@ -84,6 +84,10 @@ func _things(w: World) -> Array:
 	near.call("captain", w.hunt.captain.global_position, w.hunt.captain.global_basis * Vector3(0.5, 0.9, 1.5))
 	for c: String in ["green", "violet", "red"]:
 		near.call("heart_" + c, (w.hunt.altars[c] as Node3D).global_position, Vector3(1.5, 0.5, 1.7))
+	for n: Node in w.find_children("*", "HandModel", true, false):
+		if not n.get_parent() is Paw:   # the demo hands on the help board
+			var b: Node3D = n.get_parent().get_parent()
+			out.append(["help", b.global_transform * Vector3(0, 1.0, 1.7), b.global_transform * Vector3(0, 0.72, 0)])
 	out.append(["wrist", Vector3(-1, 2.2, 63), Vector3(-1, 1.2, 60)])
 	for q: Array in [["t_falls", Vector3(-14, 3.6, 62), Vector3(-24, -1.5, 67)], ["t_glow", Vector3(27, -4, 68), Vector3(40, -14, 73)], ["t_cryst", Vector3(-59, -14, 86), Vector3(-60, -22, 90)], ["t_sea", Vector3(-60, -19, 53), Vector3(-80, -17, 43)], ["isle", Vector3(-30, 2.0, 26), Vector3(4, 6, 50)], ["isle2", Vector3(20, 9, 88), Vector3(-10, 8, 60)], ["reef3", Vector3(26, -8, -14), Vector3(8, -12, -30)], ["reef4", Vector3(-24, -7, -20), Vector3(-10, -11, -34)], ["kelp2", Vector3(-62, -18, -50), Vector3(-46, -16, -70)], ["wreck3", Vector3(80, -18, -24), Vector3(66, -21, -12)], ["mead2", Vector3(-76, -6, -6), Vector3(-58, -11, 14)], ["ruins3", Vector3(22, -22, -90), Vector3(2, -26, -72)]]:
 		out.append(q)

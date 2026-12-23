@@ -131,16 +131,15 @@ func _models() -> void:
 		var n: String = f.get_basename()
 		tris += (part["i"] as PackedInt32Array).size() / 3
 		count += 1
-		if part.has("b"):   # a hand: one rigid piece per bone, left and mirrored right
-			for bone: int in 7:
-				for right: bool in [false, true]:
-					_mesh("%s_%s_%d" % [n, "r" if right else "l", bone], part, bone, right)
+		if part.has("b"):   # your hand: left, and mirrored for the right
+			for right: bool in [false, true]:
+				_mesh("%s_%s" % [n, "r" if right else "l"], part, right)
 		else:
-			_mesh(n, part, -1, false)
+			_mesh(n, part, false)
 	print("saved models: ", count, ", triangles with outlines: ", tris)
 
 
-func _mesh(n: String, d: Dictionary, bone: int, flip: bool) -> void:
+func _mesh(n: String, d: Dictionary, flip: bool) -> void:
 	var dv: PackedFloat32Array = d["v"]
 	var dn: PackedFloat32Array = d["n"]
 	var dc: PackedFloat32Array = d["c"]
@@ -156,8 +155,6 @@ func _mesh(n: String, d: Dictionary, bone: int, flip: bool) -> void:
 	var map: Dictionary = {}
 	var s: float = -1.0 if flip else 1.0
 	for t: int in di.size() / 3:
-		if bone >= 0 and (d["b"] as PackedInt32Array)[di[t * 3] * 4] != bone:
-			continue
 		for q: int in [0, 2, 1] if flip else [0, 1, 2]:
 			var i: int = di[t * 3 + q]
 			if not map.has(i):
@@ -176,6 +173,17 @@ func _mesh(n: String, d: Dictionary, bone: int, flip: bool) -> void:
 	arr[Mesh.ARRAY_TEX_UV] = uv
 	arr[Mesh.ARRAY_TEX_UV2] = uv2
 	arr[Mesh.ARRAY_INDEX] = idx
+	if d.has("w"):   # skin that follows bones
+		var bo: PackedInt32Array = PackedInt32Array()
+		var we: PackedFloat32Array = PackedFloat32Array()
+		bo.resize(v.size() * 4)
+		we.resize(v.size() * 4)
+		for i: int in map.keys():
+			for q: int in 4:
+				bo[int(map[i]) * 4 + q] = (d["b"] as PackedInt32Array)[i * 4 + q]
+				we[int(map[i]) * 4 + q] = (d["w"] as PackedFloat32Array)[i * 4 + q]
+		arr[Mesh.ARRAY_BONES] = bo
+		arr[Mesh.ARRAY_WEIGHTS] = we
 	var m: ArrayMesh = ArrayMesh.new()
 	m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
 	ResourceSaver.save(m, "res://models/%s.res" % n, ResourceSaver.FLAG_COMPRESS)

@@ -1,6 +1,6 @@
 # Reefhaul
 
-A calm diving and mining adventure for Meta Quest 3, made in Godot. You are a small mole with a pickaxe, a metal detector and a whole sea to explore.
+A calm diving and mining adventure for Meta Quest 3, made in Godot. You are a small diver with a pickaxe, a metal detector and a whole sea to explore.
 
 **Download:** the newest `Reefhaul.apk` is always here: https://github.com/nuagemstone-ship-it/sticky-palms/releases/latest/download/Reefhaul.apk
 

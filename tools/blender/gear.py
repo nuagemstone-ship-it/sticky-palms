@@ -7,24 +7,37 @@ C0 = N_ * -.028 - F * .012
 def h2m(p): return np.array(C0 + FR @ V(p))
 FING = dict(th=((-.014, .034, .004), (.60, .74, .26), .043, .036, .0225, .0205), ix=((.036, .0255, 0), (1, .12, .02), .046, .037, .0240, .0215), ou=((.032, -.0275, 0), (1, -.15, .02), .044, .036, .0265, .0235))
 OCT = [(.94, -.44), (.94, .44), (.52, .95), (-.52, .95), (-.94, .44), (-.94, -.44), (-.52, -.95), (.52, -.95)]
+def unit(v): v = np.array(v, float); return v / np.linalg.norm(v)
 def hand():
-    """A chunky mole hand from solid low-poly pieces. Every finger piece follows one bone, so it bends cleanly."""
-    M = Model("hand", ink=.0032); H = Matrix.Translation(C0) @ FR.to_4x4(); FUR = dict(top="#a87350", low="#8a5a3c", wear=.22, dirt=.4, var=.05); PNK = dict(top="#ffb9bc", low="#ee8a94", wear=.15, var=.02, ink=0)
-    def add(o, bone, col, **kw): M.add(paint(put(o, H), col, **kw)); o["bone"] = bone; return o
-    add(loft([(-.088, 0, -.001), (-.052, 0, -.001), (-.020, .001, -.001), (.016, .001, -.002), (.044, 0, -.003), (.053, 0, -.003)], [(.030, .0255), (.0335, .0265), (.0485, .0290), (.0550, .0290), (.0515, .0250), (.0440, .0180)], shape=OCT, up=(0, 0, 1)), "palm", "#8f5f41", **FUR)
-    pad = lambda at, s, bone, turn=0.: add(put(chunk(s, seed=2, n=12), Matrix.Translation(V(at)) @ Matrix.Rotation(turn, 4, "Z")), bone, "#ff9fa6", **PNK)
-    pad((-.018, -.010, .0235), (.026, .030, .0095), "palm"); pad((-.010, .029, .0190), (.020, .016, .0100), "palm", .7); pad((.030, .0235, .0205), (.0150, .0190, .0080), "palm"); pad((.029, -.0235, .0205), (.0150, .0190, .0080), "palm")
-    J = {}
-    for k, (b, d, l1, l2, r0, r1) in FING.items():
-        b, d = np.array(b, float), np.array(d, float); d /= np.linalg.norm(d); m, e = b + d * l1, b + d * (l1 + l2); J[k] = (b, m); P = lambda t: tuple(b + d * t); up = np.array([0, 0, 1.]); up = up - d * (up @ d); up /= np.linalg.norm(up)
-        add(loft([P(-.012), P(.004), P(l1 * .72), P(l1 + .004)], [(r0 * .90,) * 2, (r0 * 1.04, r0), (r0, r0 * .97), (r0 * .84, r0 * .80)], shape=OCT, up=tuple(up)), k + "1", "#8f5f41", **FUR)
-        add(loft([P(l1 - .012), P(l1 - .001), P(l1 + l2 * .66), P(l1 + l2 + .002)], [(r0 * .82, r0 * .80), (r0 * 1.03, r0 * .99), (r1 * 1.06, r1), (r1 * .70, r1 * .66)], shape=OCT, up=tuple(up)), k + "2", "#96654a", **FUR)
-        q = b + d * (l1 + l2 * .56) + up * r1 * .80; pad(q, (.0145, r1 * .70, .0072), k + "2", math.atan2(d[1], d[0]))
-        st = e - d * .004 - up * r1 * .12; add(loft([tuple(st + d * t * .036 + up * (.012 * t * t)) for t in (0, .55, 1)], [(r1 * .62, r1 * .52), (r1 * .48, r1 * .40), (r1 * .20, r1 * .18)], n=5, up=tuple(up)), k + "2", "#f3e2bd", top="#fffaf0", low="#d2b07e", shine=.7, wear=.2)
-    add(loft([(-.072, 0, 0), (-.082, 0, 0), (-.108, 0, 0), (-.136, 0, .001), (-.156, 0, .002), (-.164, 0, .002)], [(.0335, .0305), (.0365, .0330), (.0345, .0312), (.0305, .0276), (.0225, .0205), (.0110, .0100)], shape=OCT, up=(0, 0, 1)), "palm", "#2f7f86", top="#5fbcb8", low="#1c4f58", wear=.3)
-    add(loft([(-.066, 0, 0), (-.069, 0, 0), (-.085, 0, 0), (-.088, 0, 0)], [(.0365, .0330), (.0425, .0390), (.0425, .0390), (.0370, .0335)], shape=OCT, up=(0, 0, 1)), "palm", "#f2c25e", top="#ffe6a6", low="#b57c2c", wear=.3)
-    IDS = dict(palm=0, th1=1, th2=2, ix1=3, ix2=4, ou1=5, ou2=6); M.finish(ao=.03, ao_k=.55, bones=lambda o, p: ((IDS[o["bone"]], 0, 0, 0), (1., 0., 0., 0.)))
-    json.dump({k: dict(j1=[round(float(x), 5) for x in h2m(b)], j2=[round(float(x), 5) for x in h2m(m)]) for k, (b, m) in J.items()}, open(f"{OUT}/hand_joints.json", "w"))
+    """Your hand: ONE closed shape with the chunky proportions of the first hands. A thick palm, three round fingers, a short sleeve.
+    No claws, no pads, no loose pieces. Every spot follows its bones softly, so it stays in one piece when it bends."""
+    H = Matrix.Translation(C0) @ FR.to_4x4(); INV = H.inverted(); J = {}
+    for k, (b, d, l1, l2, r0, r1) in FING.items(): b, d = np.array(b, float), unit(d); J[k] = (b, b + d * l1, b + d * (l1 + l2 + (.004 if k == "th" else .010)), d, l1, r0, r1)
+    def tube(P, a0, a1, s, p):   # oval sleeve that gets wider or thinner along the arm
+        a = P[..., 0]; t = np.clip((a - a0) / (a1 - a0), 0, 1); rs, rp = s[0] + (s[1] - s[0]) * t, p[0] + (p[1] - p[0]) * t; q = np.sqrt((P[..., 1] / rs) ** 2 + ((P[..., 2]) / rp) ** 2); return np.maximum((q - 1) * np.minimum(rs, rp), np.maximum(a0 - a, a - a1))
+    def field(P):
+        d = rbox(P, (.004, 0, -.001), (.050, .0520, .0275), .0265); d = smin(d, ell(P, (-.004, .030, .012), (.034, .026, .022)), .014)   # palm and the ball of the thumb
+        d = smin(d, tube(P, -.100, -.034, (.0325, .0345), (.0270, .0265)), .020)
+        f = {}
+        for k, (b, m, e, u, l1, r0, r1) in J.items(): f[k] = np.minimum(cap(P, b, m, r0, r0 * .99), cap(P, m, e, r0 * .99, r1))
+        d = smin(d, f["th"], .013); d = smin(d, np.minimum(f["ix"], f["ou"]), .010)
+        sl = smin(tube(P, -.164, -.082, (.0290, .0385), (.0262, .0345)), ell(P, (-.160, 0, 0), (.012, .024, .022)), .008); return np.minimum(d, sl)
+    o = sculpt(field, (-.180, -.075, -.045), (.150, .120, .075), .0030, smooth=4)
+    bpy.ops.object.select_all(action='DESELECT'); o.select_set(True); bpy.context.view_layer.objects.active = o; bpy.ops.object.quadriflow_remesh(target_faces=HAND_QUADS, use_mesh_symmetry=False, seed=3)   # even squares that run around the fingers, so they bend cleanly
+    bm = bmesh.new(); bm.from_mesh(o.data)   # clean edges where one colour ends and the next begins
+    for a in (-.0826, -.0830, -.0984, -.0988): bmesh.ops.bisect_plane(bm, geom=bm.verts[:] + bm.edges[:] + bm.faces[:], plane_co=(a, 0, 0), plane_no=(1, 0, 0), dist=1e-6)
+    bmesh.ops.triangulate(bm, faces=bm.faces[:]); bm.to_mesh(o.data); bm.free()
+    ss = lambda x: float(np.clip(x, 0, 1) ** 2 * (3 - 2 * np.clip(x, 0, 1)))
+    def bones(_, p):
+        q = np.array(INV @ V(p)); best = min(J, key=lambda k: min(cap(q, J[k][0], J[k][1], 0.), cap(q, J[k][1], J[k][2], 0.))); b, m, e, u, l1, r0, r1 = J[best]; i = 1 + 2 * list(J).index(best)
+        al = float((q - b) @ u); w1 = ss((al + (.004 if best == "th" else .006)) / .024); w2 = ss((al - l1 + .011) / .022); near = min(cap(q, b, m, 0.), cap(q, m, e, 0.)) - r0; w1 *= 1 - ss((near - .003) / .012); w2 = min(w2, w1); return (0, i, i + 1, 0), (1 - w1, w1 - w2, w2, 0.)
+    skin, suit, band = [tuple(np.array([int(c[i:i + 2], 16) / 255 for i in (1, 3, 5)]) for c in t) for t in HAND_COL]
+    def look(p, n, c):
+        a = (INV @ V(p)).x; k = skin if a > -.0828 else band if a > -.0986 else suit; u = max(0., n[1]); f = max(0., -n[1]) * .55; return k[0] * (1 - u * .55) * (1 - f) + k[1] * u * .55 * (1 - f) + k[2] * f
+    M = Model("hand", ink=.0030); M.add(paint(put(o, H), "#808080", wear=.0, dirt=.12, var=.02, tint=.72, fn=look)); M.finish(ao=.03, ao_k=.55, bones=bones)
+    json.dump({k: dict(j1=[round(float(x), 5) for x in h2m(v[0])], j2=[round(float(x), 5) for x in h2m(v[1])]) for k, v in J.items()}, open(f"{OUT}/hand_joints.json", "w"))
+HAND_QUADS = 620
+HAND_COL = (("#3aa6a6", "#7cdcd0", "#1e6a74"), ("#2a8f98", "#62ccc8", "#1a5560"), ("#fff0c8", "#ffffff", "#c8a878"))   # as seen on screen: hand, sleeve, the band between them; each main, lit from above, below
 
 # ---------- pickaxes: same length as before (handle +0.12 .. -0.52, tips 0.29 from the middle) ----------
 ZH = -.468
