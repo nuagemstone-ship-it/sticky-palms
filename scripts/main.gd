@@ -34,12 +34,42 @@ func _ready() -> void:
 		p.add_to_group("hands")
 	map = WristMap.make(player, world)
 	add_child(map)
+	_warm_up.call_deferred()
 	_xr = XRServer.find_interface("OpenXR")
 	if _xr != null and _xr.is_initialized():
 		get_viewport().use_xr = true
 		DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
 		if _xr.has_signal("session_begun"):
 			_xr.connect("session_begun", _session)
+
+
+## Draws everything that can turn up later once, while your eyes are still closed. Otherwise the first shot or the first person you see would make the picture stutter.
+func _warm_up() -> void:
+	var f: Folk = world.crowd.folk
+	var ids: Array[int] = []
+	for i: int in 3:
+		ids.append(f.add(Looks.someone("street")))
+	for n: String in ["loot_cash", "loot_coins", "loot_soda", "loot_chips", "loot_candy", "loot_coconut", "loot_shades", "loot_radio", "loot_mag_pistol", "loot_mag_smg", "loot_mag_rifle", "loot_mag_shotgun", "casing", "casing_shell", "till", "till_drawer", "camera", "siren", "alarm_button", "gun_pistol", "gun_pistol_slide"]:
+		Models.get_mesh(n)
+	for k: int in 12:
+		player.dim(1.0)
+		var c: Transform3D = player.cam.global_transform
+		var ahead: Vector3 = -c.basis.z
+		for i: int in 3:
+			f.at[ids[i]] = Transform3D(Basis.IDENTITY, c.origin + ahead * float([1.4, 12.0, 32.0][i]) + Vector3.DOWN * 0.5)
+			f.pose(ids[i], 0.0, 0.0, 0.0)
+		if k == 3:   # far away behind the walls, so you never see them
+			var at: Vector3 = c.origin + ahead * 30.0
+			Fx.flash(Transform3D(c.basis, at), 0.3)
+			Fx.trail(at, at + c.basis.x * 0.5)
+			Fx.puff(at, -ahead, Color(0.8, 0.8, 0.8))
+			Fx.wires(at, at + c.basis.x * 0.3)
+			Fx.hole(Vector3(0, -45, 0), Vector3.UP)
+		await get_tree().process_frame
+		if not is_inside_tree():
+			return
+	for i: int in ids:
+		f.remove(i)
 
 
 func _session() -> void:

@@ -70,7 +70,28 @@ def graffiti():
     P = [(90, 190), (70, 80), (130, 130), (180, 52), (230, 130), (290, 80), (270, 190)]; A.line([(x + a, y + b) for a, b in P], 26, "#1a1030", 1, True); c.move_to(x + P[0][0], y + P[0][1]); [c.line_to(x + a, y + b) for a, b in P[1:]]; c.close_path(); A.col("#ffd24a"); c.fill(); [A.dot(x + a, y + b, 13, "#ff5f7e") for a, b in (P[1], P[3], P[5])]
     fx, fy = x + 560, y + 130; c.save(); c.translate(fx, fy); c.scale(1.7, 1.); [(c.arc(0, 0, r, 0, 7), A.col(q), c.fill()) for r, q in ((84, "#1a1030"), (72, "#43d3ff"))]; c.restore(); A.line([(fx + 118, fy), (fx + 190, fy - 58), (fx + 190, fy + 58)], 24, "#1a1030", 1, True); c.move_to(fx + 118, fy); c.line_to(fx + 190, fy - 58); c.line_to(fx + 190, fy + 58); c.close_path(); A.col("#43d3ff"); c.fill(); A.dot(fx - 66, fy - 18, 17, "#ffffff"); A.dot(fx - 70, fy - 18, 8, "#1a1030"); A.line([(fx - 104, fy + 22), (fx - 70, fy + 36), (fx - 40, fy + 24)], 8, "#1a1030"); [A.dot(fx - 150 - 26 * i, fy - 30 - 22 * i, 11 - 2 * i, "#dff8ff") for i in range(3)]
     x, y = cell(7); [(A.line([(x + 80 + 300 * i, y + 128), (x + 270 + 300 * i, y + 128)], q[0], q[1]), A.line([(x + 205 + 300 * i, y + 62), (x + 278 + 300 * i, y + 128), (x + 205 + 300 * i, y + 194)], q[0], q[1])) for i in range(3) for q in ((54, "#1a1030"), (32, ("#ff5f7e", "#ffd24a", "#4be08a")[i]))]; A.save("graffiti", True)
-help_screen(); move_screen(); fps_screen(); bed_screen(); graffiti()
+def guns_screen():
+    """How to reload with your own hands, and what the second hand is for."""
+    W, H = 1500, 840; A = Art(W, H, BG); g = cairo.LinearGradient(0, 0, W, H); g.add_color_stop_rgba(0, *hx("#1b2a3f"), .9); g.add_color_stop_rgba(.55, *hx(BG), 0); A.c.set_source(g); A.c.paint(); A.text("Reload it yourself", 66, 112, 60, INK, "Inter700"); c = A.c; MET, DK, ED = "#55657c", "#2a3342", "#7f90a8"
+    def poly(P, col, line=0): c.new_path(); [c.line_to(*q) for q in P]; c.close_path(); A.col(col); c.set_line_join(cairo.LINE_JOIN_ROUND); (c.set_line_width(line), c.stroke()) if line else c.fill()
+    def pistol(x, y, k=1., back=0., mag=None):
+        c.save(); c.translate(x, y); c.scale(k, k)
+        grip = [(28, 8), (76, 8), (104, 118), (56, 118)]
+        if mag is not None: m = [(px + mag * .25, py + mag) for px, py in ((40, 60), (76, 60), (96, 132), (58, 132))]; poly(m, CORAL)
+        poly([(-96, -4), (84, -4), (84, 26), (20, 26), (-10, 26), (-96, 22)], DK); poly(grip, DK); poly(grip, ED, 4); c.new_path(); c.arc(4, 40, 22, 0, 7); A.col(ED); c.set_line_width(6); c.stroke()
+        A.box(-96, -34, 60, 20, 5, ED) if back else None; A.box(-100 + back, -44, 192, 42, 8, MET); A.box(-100 + back, -44, 192, 42, 8, ED, 1, 4); [A.line([(58 + back + 9 * q, -36), (58 + back + 9 * q, -10)], 3, DK) for q in range(3)]
+        c.restore()
+    def arrow(x0, y0, x1, y1, col=CORAL): d = np.array([x1 - x0, y1 - y0]); d = d / np.hypot(*d); n = np.array([-d[1], d[0]]); A.line([(x0, y0), (x1, y1)], 9, col); e = np.array([x1, y1]); A.line([tuple(e - d * 24 + n * 20), (x1, y1), tuple(e - d * 24 - n * 20)], 9, col)
+    for i, (big, small) in enumerate((("B or Y", "the magazine drops out"), ("Your belt", "grip a full one in front"), ("Push it in", "from below, until it clicks"), ("Pull the slide", "back and let go: loaded"))):
+        x, y = 56 + i * 350, 170; A.box(x, y, 336, 372, 26, CARD); A.box(x, y, 336, 372, 26, "#2a3546", 1, 2); cx, cy = x + 168, y + 128; A.text(big, x + 28, y + 306, 40, INK, "Inter700"); A.text(small, x + 28, y + 344, 22, SUB)
+        if i == 0: pistol(cx - 26, cy - 34, .84, 0, 66); [(A.dot(x + 58 + q * 62, y + 236, 24, "#2a3342"), A.c.new_path(), A.c.arc(x + 58 + q * 62, y + 236, 25, 0, 7), A.col(ED), A.c.set_line_width(4), A.c.stroke(), A.text("BY"[q], x + 58 + q * 62, y + 247, 29, CORAL, "Inter700", .5)) for q in range(2)]
+        if i == 1: A.box(cx - 130, cy + 2, 260, 40, 12, DK); A.box(cx - 130, cy + 2, 260, 40, 12, ED, 1, 4); A.box(cx - 44, cy - 14, 88, 92, 14, DK); A.box(cx - 44, cy - 14, 88, 92, 14, ED, 1, 5); [poly([(cx - 32 + 24 * q, cy - 14), (cx - 14 + 24 * q, cy - 14), (cx - 14 + 24 * q, cy - 50), (cx - 32 + 24 * q, cy - 50)], CORAL) for q in range(3)]; glove(A, cx + 34, cy - 72, .62, 2.9, .6)
+        if i == 2: pistol(cx - 26, cy - 34, .84, 0, 52); arrow(cx + 96, cy + 96, cx + 74, cy + 18)
+        if i == 3: pistol(cx - 40, cy + 6, .84, 40); arrow(cx + 14, cy - 66, cx + 118, cy - 66)
+    for i, (big, small) in enumerate((("Second hand", "on the gun, the front grip or the pump:|it kicks only half as much"), ("Pump shotgun", "push the shells in one by one from below,|and pump after every shot"))):
+        x, y = 56 + i * 700, 560; A.box(x, y, 686, 226, 26, CARD); A.box(x, y, 686, 226, 26, "#2a3546", 1, 2); A.text(big, x + 34, y + 92, 42, INK, "Inter700"); [A.text(l_, x + 34, y + 136 + 36 * q, 25, SUB) for q, l_ in enumerate(small.split("|"))]
+    A.save("guns")
+help_screen(); move_screen(); fps_screen(); bed_screen(); guns_screen(); graffiti()
 # ---------------- the round signs on the wrist map ----------------
 def icons():
     """4 x 4 round badges of 256 pixels: home, coconut store, gas, jewels, guns, clothes, bank, police, car, bag, waypoint, cop."""

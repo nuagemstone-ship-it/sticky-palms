@@ -55,7 +55,7 @@ func _maps() -> void:
 	_map("roofs", 512, 512, Image.FORMAT_RG8, false)
 	_map("room_light", int(j["room_atlas"][0]), int(j["room_atlas"][1]), Image.FORMAT_RGBA8, false)
 	_map("drain_light", int(j["drain_atlas"][0]), int(j["drain_atlas"][1]), Image.FORMAT_RGBA8, false)
-	for a: Array in [["help", 1600, 900, Image.FORMAT_RGB8], ["move", 1500, 840, Image.FORMAT_RGB8], ["fps", 720, 420, Image.FORMAT_RGB8], ["bed", 720, 420, Image.FORMAT_RGB8], ["graffiti", 2048, 1024, Image.FORMAT_RGBA8], ["icons", 1024, 1024, Image.FORMAT_RGBA8], ["papermap", 2048, 1600, Image.FORMAT_RGB8], ["wallart", 2048, 1792, Image.FORMAT_RGB8]]:   # made by tools/screens.py
+	for a: Array in [["help", 1600, 900, Image.FORMAT_RGB8], ["move", 1500, 840, Image.FORMAT_RGB8], ["guns", 1500, 840, Image.FORMAT_RGB8], ["fps", 720, 420, Image.FORMAT_RGB8], ["bed", 720, 420, Image.FORMAT_RGB8], ["graffiti", 2048, 1024, Image.FORMAT_RGBA8], ["icons", 1024, 1024, Image.FORMAT_RGBA8], ["papermap", 2048, 1600, Image.FORMAT_RGB8], ["wallart", 2048, 1792, Image.FORMAT_RGB8]]:   # made by tools/screens.py
 		var img: Image = Image.create_from_data(a[1], a[2], false, a[3], FileAccess.get_file_as_bytes(RAW + "screens/" + a[0] + (".rgba" if a[3] == Image.FORMAT_RGBA8 else ".rgb")))
 		img.generate_mipmaps()
 		if a[0] in ["papermap", "wallart"]:   # big ones stay small in memory

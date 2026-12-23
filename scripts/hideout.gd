@@ -15,8 +15,8 @@ var _earned: int = 0
 var _shown: float = 0.0
 var _board: Transform3D
 var _pegs: Array[Gun] = []
-## Where the weapons hang on the board: kind, sideways, up.
-const PEGS: Array = [["pistol", -0.72, 0.33], ["taser", -0.72, 0.0], ["smg", -0.66, -0.33], ["shotgun", 0.36, 0.33], ["rifle", 0.36, 0.02], ["bat", 0.20, -0.30]]
+## Where the weapons hang on the board: kind, sideways, up, and how far below it the name stands.
+const PEGS: Array = [["pistol", -0.72, 0.33, 0.13], ["taser", -0.72, 0.02, 0.12], ["smg", -0.66, -0.30, 0.185], ["shotgun", 0.36, 0.33, 0.10], ["rifle", 0.36, 0.05, 0.165], ["bat", 0.20, -0.30, 0.10]]
 
 
 func _init() -> void:
@@ -29,6 +29,7 @@ func _ready() -> void:
 		match t["k"]:
 			"screen_help": n = Screens.help()
 			"screen_move": n = Screens.tuning()
+			"screen_guns": n = Screens.screen("screen_mid", "guns", 1.50, 0.84)
 			"screen_fps": n = Screens.fps(get_tree().get_first_node_in_group("main"))
 			"screen_bed":
 				n = Screens.screen("screen_small", "bed", 0.72, 0.42)
@@ -156,11 +157,19 @@ func _hang() -> void:
 		g.freeze = true
 		g.global_transform = _board * Transform3D(Basis(Vector3.UP, -PI * 0.5), Vector3(float(p[1]), float(p[2]), 0.045))
 		_pegs.append(g)
+		g.visible = near
 		if get_node_or_null("Name_" + str(p[0])) == null:
 			var l: Label3D = Fonts.label(Game.GOODS[p[0]]["name"], 0.058, Color(0.13, 0.12, 0.12), 700)
 			l.name = "Name_" + str(p[0])
 			add_child(l)
-			l.global_transform = _board * Transform3D(Basis.IDENTITY, Vector3(float(p[1]) + (0.06 if float(p[1]) < 0.0 else 0.10), float(p[2]) - 0.125, 0.012))
+			l.global_transform = _board * Transform3D(Basis.IDENTITY, Vector3(float(p[1]) + (0.06 if float(p[1]) < 0.0 else 0.10), float(p[2]) - float(p[3]), 0.046))
+
+
+## The weapons on the board are only drawn while you are close.
+func come_and_go(here: bool) -> void:
+	for g: Gun in _pegs:
+		if is_instance_valid(g):
+			g.visible = here
 
 
 func _watch_pegs() -> void:

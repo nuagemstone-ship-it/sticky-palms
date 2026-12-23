@@ -474,6 +474,17 @@ func witness(at: Vector3, reach: float, level: float, why: String, but: Person =
 		p.scare(level * (1.0 - 0.35 * d / reach), at, why, sees)
 
 
+## You were caught or died: that settles everything people saw. Nobody phones about it any more.
+func forget() -> void:
+	for p: Person in people:
+		p.saw = false
+		p.crime = ""
+		p.told = false
+		if p.state == Person.CALL:
+			p.stay = 99.0
+			p._calm_down()
+
+
 ## Nothing solid between two points?
 func clear(a: Vector3, b: Vector3) -> bool:
 	return get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(a, b, 1)).is_empty()

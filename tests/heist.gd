@@ -178,10 +178,10 @@ func _ready() -> void:
 	pl.start_at(Vector3(-15.3, 0.62, -9.6), 0.0)
 	while not c.ways.ready_yet():
 		await get_tree().process_frame
-	seed(6)
+	seed(int(OS.get_environment("SEED")) if OS.has_environment("SEED") else 6)
 	nobody()
 	await ticks(60)
-	for step: String in OS.get_environment("ONLY").split(",") if OS.has_environment("ONLY") else ["weapons", "quiet", "robbery", "selling", "arrest", "breakout", "getaway", "disguise", "hideout", "died"]:
+	for step: String in OS.get_environment("ONLY").split(",") if OS.has_environment("ONLY") else ["weapons", "quiet", "robbery", "selling", "arrest", "breakout", "getaway", "disguise", "hideout", "lostbag", "died", "night"]:
 		print("--- ", step)
 		await call(step)
 	print("RESULT: ", "ALL PASSED" if bad == 0 else "%d FAILED" % bad)
@@ -463,6 +463,58 @@ func hideout() -> void:
 	ok(t >= 0.0, "they saw you run into the hideout: they come in and get you (%.0f seconds)" % t)
 	Game.facts["jail"] = false
 	await calm()
+
+
+## A bag you drop stays there, and the police take it along when they find it.
+func lostbag() -> void:
+	await calm()
+	await put(Vector3(-46, 0.62, -9.9), Vector3(1, 0, 0))
+	var b: Gear = bag()
+	b.put_in("cash", 4)
+	b.leave()
+	b.state = Gear.LOOSE
+	b._apply()
+	b.global_position = Vector3(-44.5, 0.4, -9.9)
+	b.linear_velocity = Vector3.ZERO
+	await ticks(60)
+	await put(Vector3(-90, 0.62, -60.5), Vector3(1, 0, 0))
+	await ticks(90)
+	ok(b.state == Gear.LOOSE and b.count() == 4 and b.global_position.distance_to(Vector3(-44.5, 0.2, -9.9)) < 0.6, "a bag you drop stays where it fell")
+	law.report("robbery", Vector3(-43, 0.6, -9.9), false)
+	var t: float = await until(func() -> bool: return b.count() == 0, 70.0)
+	ok(t >= 0.0 and b.global_position.distance_to(Vector3(14.7, 0.8, -59.9)) < 2.0, "the cops find it and take it to the station after %.0f seconds, the loot is gone" % t)
+	await calm()
+	b.to_back()
+
+
+## At night the store is locked and empty, but the alarm is on.
+func night() -> void:
+	await calm()
+	await put(Vector3(-15.3, 0.62, -10.4), Vector3(0, 0, -1))
+	Game.set_night(true)
+	await ticks(60)
+	ok(st.clerk == null and st.near, "at night nobody is in the store")
+	var before: float = pl.head_pos().z
+	await run(Vector3(-15.3, 0.6, -14.0), 2.5)
+	ok(pl.head_pos().z > -11.9, "and the door is locked (you get to %.1f, the door is at -11.7)" % pl.head_pos().z)
+	await put(Vector3(-15.3, 0.62, before), Vector3(0, 0, -1))
+	var g: Gun = await arm("pistol")
+	g.use_start()
+	await ticks(20)
+	ok(st.glasses.any(func(b: Breakable) -> bool: return not b.whole) and st.ringing > 0.0, "a shot breaks the glass and sets off the alarm")
+	var t: float = await until(func() -> bool: return Game.stars > 0, 8.0)
+	ok(t >= 0.0 and law.phase == Law.REPORTED and law.clothes == -1, "the police are on their way after %.0f seconds, and nobody knows what you look like" % t)
+	await disarm()
+	await run(Vector3(-15.3, 0.6, -13.6), 4.0)
+	ok(pl.head_pos().z < -12.4, "you climb in through the broken door (%.1f)" % pl.head_pos().z)
+	await put(Vector3(-17.0, 0.62, -14.35), Vector3(-1, 0, 0))
+	st.till.shot_at(st.till.global_position, Vector3(-1, 0, 0), 50.0)
+	await ticks(20)
+	ok(st.opened, "and smash the till open")
+	await calm()
+	Game.set_night(false)
+	await ticks(60)
+	ok(st.clerk != null and not st.opened and st.glasses.all(func(b: Breakable) -> bool: return b.whole) and st.items.size() > 30, "the next day everything is back in place (%d things on the shelves)" % st.items.size())
 
 
 func died() -> void:

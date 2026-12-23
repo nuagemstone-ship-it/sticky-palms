@@ -65,12 +65,23 @@ What that means here:
 - Hideout: less bland, with a paper map of the city and other things to look at.
 - Then send pictures and wait for his OK before the style goes into everything else.
 
+### After his first test on the headset (v0.0.1, 23 December 2026, 00:26, newest)
+"i had to change speed and jump to 1/5 and gravity to 5/5 to feel more real and grounded i also felt that the world was too small like i mean i felt gigantic like in a toy world so think about that i want real scaling or player size like changer and ive experienced many bad things with the map first of all on roads and many other places my hand phased through the ground ... i couldnt put it back ... the cars were ugly but youve fixed them it seems ... mostly the sizing and i want real gun feel btw"
+And before that (22 December, 23:56 to 00:04): "dont make voices yet just make a 0.1v for now with at least working guns and other stuff and robbery etc", "lets do polsihing later", "just dont go rouge ;)", "if you see the credit usage at like 90% try to finish up everything that will be fast".
+
+What that means here:
+- One of his metres is 0.68 metres of the city (`Game.m`): doors, cars and people are life-size. "Your size" in the hideout goes from a huge city (0.50) to a toy town (1.0). Anything he has to reach hangs at most 0.95 city metres above the floor, buttons at about 0.7.
+- The middle step of speed, jump and gravity is what he set himself (slow, low, heavy). Molehaul's numbers stay in `Game.MOLEHAUL` for the test.
+- Solid ground is laid in pieces of at most 5.5 metres and hands look twice (`tests/size.gd`), so no hand can go through it.
+- Weapons: weight, kick, two hands, everything reloaded by hand.
+- No voices yet. Polishing later.
+
 ---
 
 # Notes that follow from the rules (written by Claude, for the next step)
 - Only `Player.wake_up(where, why)` may move the player, and `why` is one of CAUGHT, DIED, STUCK. `tests/rules.gd` checks it, in the game and in the code.
 - The game always starts you where you stopped playing, stars or not. A brand new game starts in the hideout.
-- The movement numbers in `scripts/game.gd` (TUNE) and the movement functions in `scripts/player.gd` and `scripts/hand.gd` stay exactly as they are; `tests/feel.gd` compares them with Molehaul.
+- The movement functions in `scripts/player.gd` and `scripts/hand.gd` stay exactly as they are; `tests/feel.gd` compares them with Molehaul (with Molehaul's numbers and size). The normal numbers are his own, see above.
 - Still valid from earlier: the look he approved (light levels stay as they are), three-fingered black gloves, nothing glued to his view, never under 72 fps on Quest 3, everything original, APK only, one link that is always the newest.
 - The list for him is in `docs/FROM_MOLEHAUL.md`. Update it with every version.
 - The four pictures he sent (22 December) are for the mood and what stands around: turquoise sea with glitter, green trees next to the palms, power lines, metal roofs, parked cars, lots of signs. The surfaces follow the style above. Never their names, signs, logos or people.

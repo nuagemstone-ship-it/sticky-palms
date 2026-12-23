@@ -13,7 +13,7 @@ const KINDS: Dictionary = {
 	"taser": {"holds": 1, "auto": false, "gap": 2.6, "dmg": 0.0, "pellets": 1, "spread": 0.3, "up": 3.0, "side": 1.0, "back": 0.010, "heavy": 0.012, "push": 0.8, "reach": 6.0, "case": "", "flash": 0.0, "sight": 0.097, "buzz": 0.5},
 	"bat": {"holds": 0, "auto": false, "gap": 0.3, "dmg": 34.0, "pellets": 0, "spread": 0.0, "up": 0.0, "side": 0.0, "back": 0.0, "heavy": 0.022, "push": 1.0, "reach": 0.0, "case": "", "flash": 0.0, "sight": 0.0, "buzz": 0.6},
 }
-const AIM: float = -1.17          ## the barrel points where your finger would point
+const AIM: float = -1.17          ## the barrel points where your finger would point (without a headset; with one the controller itself tells, see tilt)
 const POUCH: Vector3 = Vector3(0.0, -0.44, -0.13)   ## on your belt, in front
 
 var what: Dictionary
@@ -88,6 +88,7 @@ static func v3(a: Variant) -> Vector3:
 func _add(n: String) -> MeshInstance3D:
 	var mi: MeshInstance3D = MeshInstance3D.new()
 	mi.mesh = Models.get_mesh(n)
+	mi.visibility_range_end = 40.0
 	_vis.add_child(mi)
 	return mi
 
@@ -95,6 +96,20 @@ func _add(n: String) -> MeshInstance3D:
 ## A place on the gun, in the world. p in the gun's own life-size metres.
 func spot(p: Vector3) -> Vector3:
 	return global_transform * (p * K)
+
+
+## How far the barrel is tilted in your fist, so that it points exactly where the controller points. Every kind of controller is a bit different.
+static func tilt(left: bool) -> float:
+	var t: XRPositionalTracker = XRServer.get_tracker(&"left_hand" if left else &"right_hand") as XRPositionalTracker
+	if t == null:
+		return AIM
+	var a: XRPose = t.get_pose(&"aim")
+	var g: XRPose = t.get_pose(&"grip")
+	if a == null or g == null or not a.has_tracking_data or not g.has_tracking_data:
+		return AIM
+	var d: Vector3 = g.transform.basis.orthonormalized().inverse() * (a.transform.basis.orthonormalized() * Vector3.FORWARD)
+	var k: float = atan2(d.y, -d.z)
+	return k if k > -1.75 and k < -0.35 else AIM
 
 
 func shoots() -> bool:
@@ -113,7 +128,7 @@ func hold(p: Hand, drawn: bool) -> void:
 	state = HAND
 	locked = drawn
 	_clinks = 0
-	_goal = Transform3D(Basis(Vector3.RIGHT, AIM), Vector3(0.028 if p.left else -0.028, -0.034, -0.008) * Game.m)
+	_goal = Transform3D(Basis(Vector3.RIGHT, tilt(p.left)), Vector3(0.028 if p.left else -0.028, -0.034, -0.008) * Game.m)
 	_in_hand = p.hand_xf().affine_inverse() * was
 	if state == HAND and drawn:
 		_in_hand = _goal
@@ -384,7 +399,7 @@ func help(h: Hand) -> bool:
 		var l: Loose = Loose.make("mag_" + id)
 		l.rounds = int(what["holds"]) if id != "shotgun" else 1
 		get_parent().add_child(l)
-		l.global_transform = Transform3D(h.hand_xf().basis * Basis(Vector3.RIGHT, AIM), p)
+		l.global_transform = Transform3D(h.hand_xf().basis * Basis(Vector3.RIGHT, tilt(h.left)), p)
 		h.take(l)
 		Sfx.play("mag_out", p, -4.0)
 		return true

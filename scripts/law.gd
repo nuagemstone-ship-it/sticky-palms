@@ -363,6 +363,7 @@ func forget() -> void:
 
 
 func _send_away() -> void:
+	city.crowd.forget()
 	for c: Cop in cops.duplicate():
 		if c.id >= 0:
 			city.crowd.remove(c)

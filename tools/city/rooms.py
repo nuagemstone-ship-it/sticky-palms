@@ -54,7 +54,7 @@ def hideout():
     text(G, "Sticky Palms", (-114.6, 1.60, PZ + .072), (1, 0, 0), .44, "#ff6fb4", NEON, .03, dark("#ff6fb4", .3), font="script"); [r.lamp(-115.7 + 1.1 * i, 1.66, PZ + .30, "#ff8fc4", 2.4, .40) for i in range(3)]
     for x_, za, zb, n_ in ((X0 + .10, -12.1, -5.3, 15), (X1 - .10, -9.7, -3.5, 14)):   # coloured bulbs over the windows
         P_ = [np.array([x_, 2.62 - .16 * abs(np.sin(i / (n_ - 1) * np.pi * 3)), za + (zb - za) * i / (n_ - 1)]) for i in range(n_)]; [G.piece(f"bulb_{i % 4}", p_) for i, p_ in enumerate(P_)]; [G.box((a + b) / 2, (.010, .010, np.hypot(b[1] - a[1], b[2] - a[2])), "#3a3f58", 0.) for a, b in zip(P_, P_[1:])] if False else [G.face([a + [0, .006, 0], a - [0, .006, 0], b - [0, .006, 0], b + [0, .006, 0]][::1 if x_ > -112 else -1], "#3a3f58") for a, b in zip(P_, P_[1:])]
-    r.thing("screen_help", -115.76, PZ + .086, 0., .76); r.thing("screen_move", -114.06, PZ + .086, 0., .70); r.thing("screen_fps", -112.80, PZ + .086, 0., .86); r.thing("screen_bed", X0 + .012, -4.32, np.pi / 2, .98)
+    r.thing("screen_help", -115.76, PZ + .086, 0., .76); r.thing("screen_move", -114.06, PZ + .086, 0., .70); r.thing("screen_fps", -112.80, PZ + .086, 0., .86); r.thing("screen_guns", X1 - .012, -14.75, -np.pi / 2, .78); r.thing("screen_bed", X0 + .012, -4.32, np.pi / 2, .98)
     [G.box((-110.6 + a * .62, WALK + .012, -11.4 + b * .62), (.10 if a else 1.34, .024, .10 if b else 1.34), "#6d747c", skip="y", solid=True) for a, b in ((1, 0), (-1, 0), (0, 1), (0, -1))]; text(G, "WAY OUT", (-110.6, WALK + .02, -10.52), (1, 0, 0), .16, "#3b424d", PAINT, .001, up=(0, 0, -1), font="tall")
 def corner():
     """Quick Coconut, the corner store: shelves full of snacks, a counter with a till, coolers along the wall and a small back room."""

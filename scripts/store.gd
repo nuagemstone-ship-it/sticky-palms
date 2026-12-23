@@ -53,7 +53,11 @@ func _ready() -> void:
 			crime = ""
 			stolen = 0
 			on_tape = false
-			_was_in = false)
+			_was_in = false
+			_told = false
+			_press = 0.0
+			_scared = 0.0
+			ringing = minf(ringing, 1.0))
 	_new_day.call_deferred()
 
 
@@ -129,6 +133,8 @@ func _new_day() -> void:
 	on_tape = false
 	ringing = 0.0
 	_told = false
+	_press = 0.0
+	_scared = 0.0
 	_out = 0.0
 	till.whole = true
 	till.hp = 30.0
@@ -322,6 +328,7 @@ func _clerk(dt: float, you: Vector3) -> void:
 			clerk.stay = 3.0
 			clerk.play("handsup", 0.5)
 		return
+	_scared = maxf(0.0, _scared - dt * 0.4)
 	if stolen > 0 and _inside and crime == "" and clerk.pos.distance_to(you) < 9.0 and c.clear(clerk.eye(), you):
 		clerk.saw = true
 		clerk.eyes_on = you

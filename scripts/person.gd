@@ -194,7 +194,14 @@ func _move(dt: float) -> void:
 	yaw = rotate_toward(yaw, goal, dt * (6.0 if want_speed < 1.5 else 10.0) * clampf(off * 1.6, 0.25, 1.0))
 	speed = move_toward(speed, want_speed * clampf(1.35 - off * 0.8, 0.15, 1.0), dt * (2.2 if want_speed < 1.5 else 6.0))
 	var v: Vector3 = to / d * speed
-	v += crowd.room_for(self)   # steps aside for others
+	var aside: Vector3 = crowd.room_for(self)   # steps aside for others, but not into a wall
+	if aside.length_squared() > 0.0025:
+		var a: Vector3 = pos + Vector3.UP * 0.6
+		var h: Dictionary = crowd.get_world_3d().direct_space_state.intersect_ray(PhysicsRayQueryParameters3D.create(a, a + aside.normalized() * 0.30, 1))
+		if not h.is_empty():
+			var n: Vector3 = ((h["normal"] as Vector3) * Vector3(1, 0, 1)).normalized()
+			aside -= n * minf(0.0, aside.dot(n))
+		v += aside
 	pos += v * dt
 
 
