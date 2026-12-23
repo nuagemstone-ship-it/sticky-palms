@@ -102,7 +102,7 @@ func _begin() -> void:
 	_rid.resize(N)
 	for b: int in N:
 		_rest.append(rest_centre(b) * size)
-	look = BodyMesh.new()
+	look = BodyMesh.take_spare() if piece else BodyMesh.new()
 	add_child(look)
 
 
@@ -604,15 +604,11 @@ func slice(plane: Plane, which: Array[int]) -> Array[Dummy]:
 		var n: Vector3 = (inv.basis * plane.normal).normalized()
 		var p: Vector3 = (inv * (plane.normal * plane.d) + _rest[b]) / size
 		var pl: Plane = Plane(n, n.dot(p))
-		var sp: Vector2 = Flesh.span(skin_k[b], n)
-		if pl.d - sp.x < 0.012 or sp.y - pl.d < 0.012:
-			continue
-		var s: Array = Flesh.cut(skin_k[b], pl, Color(0.17, 0.155, 0.17), 0.0)
-		if s[0] == null or s[1] == null:
+		var s: Array = Flesh.cut(skin_k[b], pl, Color(0.17, 0.155, 0.17), 0.0, 0.012)
+		if s.is_empty() or s[0] == null or s[1] == null:
 			continue
 		var k: Array = Flesh.cut(bone_k[b], pl, Color(0.90, 0.87, 0.80), 0.0035) if bone_k[b] != null else [null, null]
-		var f: float = clampf((pl.d - sp.x) / (sp.y - sp.x), 0.08, 0.92)
-		halves[b] = [s[0], s[1], k[0], k[1], pl, f]
+		halves[b] = [s[0], s[1], k[0], k[1], pl, s[2]]
 	if halves.is_empty():
 		return made
 	# which pieces still hang together?
@@ -693,8 +689,8 @@ func slice(plane: Plane, which: Array[int]) -> Array[Dummy]:
 				d.look.joints[j] = Vector4(0, 0, look.joints[j].z, 0)
 		d.look.copy_marks(look)
 		d._sore = _sore.duplicate(true)
-		d.look.wear(Flesh.build(d.skin_k), Flesh.build(d.bone_k))
 		d.look.open_up()
+		d.look.wear(Flesh.build(d.skin_k), null)
 		get_parent().add_child(d)
 		made.append(d)
 	# this one keeps what is left
@@ -738,9 +734,11 @@ func slice(plane: Plane, which: Array[int]) -> Array[Dummy]:
 			parts[b] = null
 			skin_k[b] = null
 			bone_k[b] = null
-	look.wear(Flesh.build(skin_k), Flesh.build(bone_k))
 	look.open_up()
+	look.wear(Flesh.build(skin_k), null)
 	wake()
+	_apart(made)
+	_bones_later(made)
 	if halves.has(0) or halves.has(1) or halves.has(2):
 		_lose(1.0)
 	else:
@@ -748,6 +746,35 @@ func slice(plane: Plane, which: Array[int]) -> Array[Dummy]:
 	knock(3.0)
 	_draw()
 	return made
+
+
+## The bones of the halves follow one picture later each: that keeps a cut from costing a frame.
+func _bones_later(made: Array[Dummy]) -> void:
+	for d: Dummy in [self] + made:
+		if is_instance_valid(d) and d.is_inside_tree():
+			d.look.wear_bones(Flesh.build(d.bone_k))
+			await get_tree().process_frame
+			if not is_inside_tree():
+				return
+
+
+## Fresh pieces still overlap where they were joined: let them slip apart before they bump into each other.
+func _apart(made: Array[Dummy]) -> void:
+	var bodies: Array = [parts.filter(func(r: Variant) -> bool: return r != null)]
+	for d: Dummy in made:
+		bodies.append(d.parts.filter(func(r: Variant) -> bool: return r != null))
+	for i: int in bodies.size():
+		for k: int in range(i + 1, bodies.size()):
+			for a: RigidBody3D in bodies[i]:
+				for b: RigidBody3D in bodies[k]:
+					a.add_collision_exception_with(b)
+	get_tree().create_timer(0.7, false, true).timeout.connect(func() -> void:
+		for i: int in bodies.size():
+			for k: int in range(i + 1, bodies.size()):
+				for a: Variant in bodies[i]:
+					for b: Variant in bodies[k]:
+						if is_instance_valid(a) and is_instance_valid(b):
+							(a as RigidBody3D).remove_collision_exception_with(b))
 
 
 func _node(halves: Dictionary, b: int, at: Vector3) -> int:
@@ -1032,6 +1059,7 @@ func _feel_impacts(dt: float) -> void:
 				Game.tell("drop", {"height": fell, "dummy": self, "at": at})
 				give_points("%d M DROP" % roundi(fell), roundi(fell * 2.5), at)
 			if fell > 11.0:
+				_lose(1.0)
 				_soreness(where, rest_point(where, at + Vector3.DOWN * 0.08), fell * 0.09, at, Vector3.DOWN)
 				var loose: Array[int] = [3, 6, 4, 7, 2, 5, 8]
 				loose.shuffle()

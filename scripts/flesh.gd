@@ -16,6 +16,26 @@ static func prepare() -> void:
 	bone_mesh = load("res://models/skeleton.res")
 	skin = _chunks(skin_mesh)
 	bones = _chunks(bone_mesh)
+	for k: Dictionary in skin + bones:
+		k["sh"] = _shells(k)
+
+
+## Every closed piece of a chunk: [first corner, last, middle, half size]. A cut can pass whole pieces by.
+static func _shells(k: Dictionary) -> Array:
+	var v: PackedVector3Array = k["v"]
+	var w: PackedFloat32Array = k["w"]
+	var out: Array = []
+	var a: int = 0
+	for i: int in range(0, v.size() + 3, 3):
+		if i >= v.size() or w[i * 4 + 3] != w[a * 4 + 3]:
+			var lo: Vector3 = v[a]
+			var hi: Vector3 = v[a]
+			for j: int in range(a, i):
+				lo = lo.min(v[j])
+				hi = hi.max(v[j])
+			out.append([a, i, (lo + hi) * 0.5, (hi - lo) * 0.5])
+			a = i
+	return out
 
 
 static func part_of(bone: int) -> int:
@@ -87,119 +107,168 @@ static func build(chunks: Array) -> ArrayMesh:
 	return mesh
 
 
-## Cuts one chunk along a plane (in the rest pose). Returns [the side the plane looks away from, the side it looks at].
+## How far every corner is from a plane, all at once: the x of each entry.
+static func distances(k: Dictionary, plane: Plane) -> PackedVector3Array:
+	var n: Vector3 = plane.normal
+	return Transform3D(Basis(Vector3(n.x, 0, 0), Vector3(n.y, 0, 0), Vector3(n.z, 0, 0)), Vector3(-plane.d, 0, 0)) * (k["v"] as PackedVector3Array)
+
+
+static func _copy(k: Dictionary, o: Dictionary, a: int, b: int) -> void:
+	(o["v"] as PackedVector3Array).append_array((k["v"] as PackedVector3Array).slice(a, b))
+	(o["n"] as PackedVector3Array).append_array((k["n"] as PackedVector3Array).slice(a, b))
+	(o["c"] as PackedColorArray).append_array((k["c"] as PackedColorArray).slice(a, b))
+	(o["u"] as PackedVector2Array).append_array((k["u"] as PackedVector2Array).slice(a, b))
+	(o["s"] as PackedFloat32Array).append_array((k["s"] as PackedFloat32Array).slice(a * 3, b * 3))
+	(o["w"] as PackedFloat32Array).append_array((k["w"] as PackedFloat32Array).slice(a * 4, b * 4))
+	(o["m"] as PackedFloat32Array).append_array((k["m"] as PackedFloat32Array).slice(a * 3, b * 3))
+
+
+## Cuts one chunk along a plane (in the rest pose). Returns [the side the plane looks away from, the side it looks at],
+## or an empty list if the plane only grazes it (thinner than `thin`).
 ## Both sides get a closed end. out: how far the end sticks out (bones a little, so you see them in the cut).
-static func cut(k: Dictionary, plane: Plane, end: Color, out: float) -> Array:
-	var v: PackedVector3Array = k["v"]
-	var n: PackedVector3Array = k["n"]
-	var c: PackedColorArray = k["c"]
-	var u: PackedVector2Array = k["u"]
-	var s: PackedFloat32Array = k["s"]
+static func cut(k: Dictionary, plane: Plane, end: Color, out: float, thin: float = 0.0) -> Array:
+	var far: PackedVector3Array = distances(k, plane)
+	var res: Array = [empty(), empty()]
+	var edges: Array = [{}, {}]
 	var w: PackedFloat32Array = k["w"]
-	var m: PackedFloat32Array = k["m"]
-	var res: Array = []
-	var pn: Vector3 = plane.normal
-	var total: int = v.size()
-	for side: int in 2:
-		var sg: float = -1.0 if side == 0 else 1.0
-		var lift: float = plane.d + out * (1.0 if side == 0 else -1.0)       # keep a little more than half
-		var o: Dictionary = empty()
-		var ov: PackedVector3Array = o["v"]
-		var on: PackedVector3Array = o["n"]
-		var oc: PackedColorArray = o["c"]
-		var ou: PackedVector2Array = o["u"]
-		var os: PackedFloat32Array = o["s"]
-		var ow: PackedFloat32Array = o["w"]
-		var om: PackedFloat32Array = o["m"]
-		var edges: Dictionary = {}          # shell -> [a, b, wa, wb, ma, mb, ...]
-		var run: int = -1                   # whole triangles are copied in stretches, that is quick
-		for i: int in range(0, total + 3, 3):
-			var d0: float = 0.0
-			var d1: float = 0.0
-			var d2: float = 0.0
-			var whole: bool = false
-			var none: bool = false
-			if i < total:
-				d0 = (pn.dot(v[i]) - lift) * sg
-				d1 = (pn.dot(v[i + 1]) - lift) * sg
-				d2 = (pn.dot(v[i + 2]) - lift) * sg
-				whole = d0 >= 0.0 and d1 >= 0.0 and d2 >= 0.0
-				none = d0 < 0.0 and d1 < 0.0 and d2 < 0.0
-			if whole:
-				if run < 0:
-					run = i
+	var least: float = INF
+	var most: float = -INF
+	for sh: Array in k.get("sh", [[0, far.size(), Vector3.ZERO, Vector3.INF]]):
+		var from: int = sh[0]
+		var to: int = sh[1]
+		var r: float = plane.normal.abs().dot(sh[3]) if sh[3] != Vector3.INF else INF
+		if r != INF:
+			var d: float = plane.distance_to(sh[2])
+			if absf(d) > r + absf(out) + 0.001:      # all of it on one side
+				_copy(k, res[1 if d > 0.0 else 0], from, to)
+				least = minf(least, d)
+				most = maxf(most, d)
 				continue
-			if run >= 0:
-				ov.append_array(v.slice(run, i))
-				on.append_array(n.slice(run, i))
-				oc.append_array(c.slice(run, i))
-				ou.append_array(u.slice(run, i))
-				os.append_array(s.slice(run * 3, i * 3))
-				ow.append_array(w.slice(run * 4, i * 4))
-				om.append_array(m.slice(run * 3, i * 3))
-				run = -1
-			if none or i >= total:
-				continue
-			# this triangle crosses the cut: keep the corners on our side, add new ones on the edge
-			var d: Array[float] = [d0, d1, d2]
-			var poly: Array = []             # [corner a, corner b, t]
-			var cutp: Array = []
-			for e: int in 3:
-				var f: int = (e + 1) % 3
-				if d[e] >= 0.0:
-					poly.append([i + e, i + e, 0.0])
-				if (d[e] >= 0.0) != (d[f] >= 0.0):
-					var t: float = d[e] / (d[e] - d[f])
-					var q: Array = [i + e, i + f, t]
-					poly.append(q)
-					cutp.append(q)
-			for t2: int in range(1, poly.size() - 1):
-				for q: Array in [poly[0], poly[t2], poly[t2 + 1]]:
-					_corner(k, q, o)
-			if cutp.size() == 2:
-				var sh: int = int(w[i * 4 + 3])
-				if not edges.has(sh):
-					edges[sh] = []
-				edges[sh].append(cutp)
-		# close every cut shell with a fan around its middle
-		for sh: int in edges:
-			var list: Array = edges[sh]
-			var mid: Vector3 = Vector3.ZERO
-			var wt: float = 0.0
-			var blend: float = 0.0
-			for q: Array in list:
-				var a: Vector3 = v[q[0][0]].lerp(v[q[0][1]], q[0][2])
-				var b: Vector3 = v[q[1][0]].lerp(v[q[1][1]], q[1][2])
-				var l: float = a.distance_to(b)
-				mid += (a + b) * 0.5 * l
-				wt += l
-				blend += lerpf(w[int(q[0][0]) * 4 + 2], w[int(q[0][1]) * 4 + 2], q[0][2]) * l
-			if wt < 1e-6:
-				continue
-			mid /= wt
-			blend /= wt
-			var nn: Vector3 = -pn * sg
-			var bn: PackedFloat32Array = PackedFloat32Array([nn.x, nn.y, nn.z])
-			var i0: int = int(list[0][0][0])
-			for q: Array in list:
-				var a: Vector3 = v[q[0][0]].lerp(v[q[0][1]], q[0][2])
-				var b: Vector3 = v[q[1][0]].lerp(v[q[1][1]], q[1][2])
-				if (b - a).cross(mid - a).dot(nn) > 0.0:      # Godot's front side runs clockwise
-					var x: Vector3 = a
-					a = b
-					b = x
-				ov.append_array([a, b, mid])
-				on.append_array([nn, nn, nn])
-				var tone: float = 0.92 + 0.16 * fposmod(a.x * 713.0 + a.y * 391.0, 1.0)
-				var col: Color = Color(end.r * tone, end.g * tone, end.b * tone, 1.0)
-				oc.append_array([col, col, col])
-				ou.append_array([Vector2(2, 1), Vector2(2, 1), Vector2(2, 0)])
-				for x: int in 3:
-					os.append_array(bn)
-					ow.append_array([w[i0 * 4], w[i0 * 4 + 1], blend, float(sh)])
-					om.append_array([mid.x, mid.y, mid.z])
-		res.append(o if not ov.is_empty() else null)
+		var run0: int = -1
+		var run1: int = -1
+		for i: int in range(from, to, 3):
+			var a: float = far[i].x
+			var b: float = far[i + 1].x
+			var c: float = far[i + 2].x
+			var lo: float = minf(a, minf(b, c))
+			var hi: float = maxf(a, maxf(b, c))
+			if lo < least:
+				least = lo
+			if hi > most:
+				most = hi
+			# below
+			if hi <= out:
+				if run0 < 0:
+					run0 = i
+			else:
+				if run0 >= 0:
+					_copy(k, res[0], run0, i)
+					run0 = -1
+				if lo < out:
+					_split(k, res[0], edges[0], i, out - a, out - b, out - c, int(w[i * 4 + 3]))
+			# above
+			if lo >= -out:
+				if run1 < 0:
+					run1 = i
+			else:
+				if run1 >= 0:
+					_copy(k, res[1], run1, i)
+					run1 = -1
+				if hi > -out:
+					_split(k, res[1], edges[1], i, a + out, b + out, c + out, int(w[i * 4 + 3]))
+		if run0 >= 0:
+			_copy(k, res[0], run0, to)
+		if run1 >= 0:
+			_copy(k, res[1], run1, to)
+	if thin > 0.0 and (-least < thin or most < thin):
+		return []
+	for s: int in 2:
+		_close(k, res[s], edges[s], plane.normal * (1.0 if s == 0 else -1.0), end)
+		if (res[s]["v"] as PackedVector3Array).is_empty():
+			res[s] = null
+	res.append(clampf(-least / maxf(most - least, 0.001), 0.08, 0.92))
 	return res
+
+
+## A triangle that crosses the cut: keep the corners on our side (distance >= 0), add new ones on the edge.
+static func _split(k: Dictionary, o: Dictionary, edges: Dictionary, i: int, d0: float, d1: float, d2: float, shell: int) -> void:
+	var d: Array[float] = [d0, d1, d2]
+	var poly: Array = []             # [corner a, corner b, t]
+	var cutp: Array = []
+	for e: int in 3:
+		var f: int = (e + 1) % 3
+		if d[e] >= 0.0:
+			poly.append([i + e, i + e, 0.0])
+		if (d[e] >= 0.0) != (d[f] >= 0.0):
+			var q: Array = [i + e, i + f, d[e] / (d[e] - d[f])]
+			poly.append(q)
+			cutp.append(q)
+	for t: int in range(1, poly.size() - 1):
+		_corner(k, poly[0], o)
+		_corner(k, poly[t], o)
+		_corner(k, poly[t + 1], o)
+	if cutp.size() == 2:
+		if not edges.has(shell):
+			edges[shell] = []
+		edges[shell].append(cutp)
+
+
+## Closes every cut shell with a fan around its middle.
+static func _close(k: Dictionary, o: Dictionary, edges: Dictionary, nn: Vector3, end: Color) -> void:
+	var v: PackedVector3Array = k["v"]
+	var w: PackedFloat32Array = k["w"]
+	var ov: PackedVector3Array = o["v"]
+	var on: PackedVector3Array = o["n"]
+	var oc: PackedColorArray = o["c"]
+	var ou: PackedVector2Array = o["u"]
+	var os: PackedFloat32Array = o["s"]
+	var ow: PackedFloat32Array = o["w"]
+	var om: PackedFloat32Array = o["m"]
+	for sh: int in edges:
+		var list: Array = edges[sh]
+		var mid: Vector3 = Vector3.ZERO
+		var wt: float = 0.0
+		var blend: float = 0.0
+		var pts: PackedVector3Array = PackedVector3Array()
+		for q: Array in list:
+			var a: Vector3 = v[q[0][0]].lerp(v[q[0][1]], q[0][2])
+			var b: Vector3 = v[q[1][0]].lerp(v[q[1][1]], q[1][2])
+			pts.append(a)
+			pts.append(b)
+			var l: float = a.distance_to(b)
+			mid += (a + b) * 0.5 * l
+			wt += l
+			blend += lerpf(w[int(q[0][0]) * 4 + 2], w[int(q[0][1]) * 4 + 2], q[0][2]) * l
+		if wt < 1e-6:
+			continue
+		mid /= wt
+		blend /= wt
+		var i0: int = int(list[0][0][0]) * 4
+		var tri_s: PackedFloat32Array = PackedFloat32Array([nn.x, nn.y, nn.z, nn.x, nn.y, nn.z, nn.x, nn.y, nn.z])
+		var tri_w: PackedFloat32Array = PackedFloat32Array([w[i0], w[i0 + 1], blend, float(sh), w[i0], w[i0 + 1], blend, float(sh), w[i0], w[i0 + 1], blend, float(sh)])
+		var tri_m: PackedFloat32Array = PackedFloat32Array([mid.x, mid.y, mid.z, mid.x, mid.y, mid.z, mid.x, mid.y, mid.z])
+		var tri_n: PackedVector3Array = PackedVector3Array([nn, nn, nn])
+		var tri_u: PackedVector2Array = PackedVector2Array([Vector2(2, 1), Vector2(2, 1), Vector2(2, 0)])
+		for q: int in range(0, pts.size(), 2):
+			var a: Vector3 = pts[q]
+			var b: Vector3 = pts[q + 1]
+			if (b - a).cross(mid - a).dot(nn) > 0.0:      # Godot's front side runs clockwise
+				ov.append(b)
+				ov.append(a)
+			else:
+				ov.append(a)
+				ov.append(b)
+			ov.append(mid)
+			on.append_array(tri_n)
+			var tone: float = 0.92 + 0.16 * fposmod(a.x * 713.0 + a.y * 391.0, 1.0)
+			var col: Color = Color(end.r * tone, end.g * tone, end.b * tone, 1.0)
+			oc.append(col)
+			oc.append(col)
+			oc.append(col)
+			ou.append_array(tri_u)
+			os.append_array(tri_s)
+			ow.append_array(tri_w)
+			om.append_array(tri_m)
 
 
 static func _corner(k: Dictionary, q: Array, o: Dictionary) -> void:
@@ -222,20 +291,20 @@ static func _corner(k: Dictionary, q: Array, o: Dictionary) -> void:
 static func hull(k: Dictionary, middle: Vector3, size: float) -> ConvexPolygonShape3D:
 	var v: PackedVector3Array = k["v"]
 	var pts: PackedVector3Array = PackedVector3Array()
-	for i: int in 26:                       # the furthest corner in 26 directions
-		var y: float = 1.0 - 2.0 * (i + 0.5) / 26.0
-		var a: float = i * 2.399963
-		var r: float = sqrt(1.0 - y * y)
-		var d: Vector3 = Vector3(cos(a) * r, y, sin(a) * r)
-		var best: float = -INF
-		var p: Vector3 = Vector3.ZERO
-		for j: int in range(0, v.size(), 2):
-			var x: float = d.dot(v[j])
-			if x > best:
-				best = x
-				p = v[j]
-		pts.append((p - middle) * size)
+	var step: int = maxi(1, v.size() / 48)
+	var c: Vector3 = Vector3.ZERO
+	for i: int in range(0, v.size(), step):
+		var p: Vector3 = (v[i] - middle) * size
+		pts.append(p)
+		c += p
+	for i: int in range(maxi(0, v.size() - 36), v.size(), 3):       # the fresh cut comes last: its rim counts
+		pts.append((v[i] - middle) * size)
+	c /= maxf(1.0, float(ceili(float(v.size()) / step)))
+	for a: Vector3 in [Vector3.RIGHT, Vector3.UP, Vector3.BACK]:      # never flatter than a finger
+		pts.append(c + a * 0.012 * size)
+		pts.append(c - a * 0.012 * size)
 	var s: ConvexPolygonShape3D = ConvexPolygonShape3D.new()
+	s.margin = 0.004
 	s.points = pts
 	return s
 

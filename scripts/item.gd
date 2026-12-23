@@ -18,8 +18,10 @@ var fore_at: Vector3 = Vector3.ZERO
 var visual: Node3D
 var stock: bool = false               ## one of the weapons on the ground: may have to be earned
 var _tag: Label3D
+var _one: MeshInstance3D               ## all of it as one model, while it lies at its place
 var home: Transform3D = Transform3D.IDENTITY
 var has_home: bool = false
+var own_layer: int = 8                ## blades have their own, so bodies don't bounce off them
 var shadow: float = 0.14
 var idle: float = 0.0
 var slot: int = -1
@@ -50,7 +52,7 @@ static func make(id_: String) -> Item:
 
 
 func _build() -> void:
-	collision_layer = 8
+	collision_layer = own_layer
 	collision_mask = 1 | 2 | 8
 	mass = d.get("mass", 1.0)
 	continuous_cd = true
@@ -84,8 +86,31 @@ func locked() -> bool:
 	return stock and not Game.free_all and int(d.get("price", 0)) > 0 and not Game.has(id)
 
 
+func _pieces() -> Array:
+	var l: Array = []
+	for n: Node in visual.get_children():
+		if n is MeshInstance3D and n.name != &"flame" and (n as MeshInstance3D).mesh != null:
+			l.append([(n as MeshInstance3D).mesh.resource_name, (n as MeshInstance3D).position])
+	return l
+
+
+## Lying at its place it is drawn as one piece.
+func _whole(on: bool) -> void:
+	if not stock:
+		return
+	if _one == null:
+		_one = MeshInstance3D.new()
+		_one.mesh = Mat.merged(id, _pieces())
+		_one.material_override = Mat.solid()
+		_one.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		add_child(_one)
+	_one.visible = on
+	visual.visible = not on
+
+
 ## The price on the ground in front of it, as long as there is one.
 func shop() -> void:
+	_whole(true)
 	if int(d.get("price", 0)) <= 0:
 		return
 	_tag = Mat.text("%d POINTS" % int(d["price"]), 0.13, Color(0.96, 0.72, 0.30))
@@ -99,9 +124,7 @@ func shop() -> void:
 
 func _show_tag() -> void:
 	_tag.visible = locked()
-	for n: Node in visual.get_children():
-		if n is MeshInstance3D and n.name != &"flame":
-			(n as MeshInstance3D).material_override = Mat.shade() if locked() else Mat.solid()
+	_one.material_override = Mat.shade() if locked() else Mat.solid()
 
 
 func _buy(p: Paw) -> bool:
@@ -185,9 +208,10 @@ func take(p: Paw, how: String) -> void:
 	p.item = self
 	freeze = false
 	idle = 0.0
+	_whole(false)
 	grip_at = _nearest_grip(visual.global_transform.affine_inverse() * p.shown())
 	gravity_scale = 0.0
-	collision_layer = 8
+	collision_layer = own_layer
 	collision_mask = _held_mask()
 	_tips.clear()
 	p.buzz(0.5, 0.05)
@@ -347,12 +371,19 @@ func _lonely(dt: float) -> void:
 		go_home()
 
 
+## Back at its place it is as good as new.
+func refill() -> void:
+	pass
+
+
 func go_home() -> void:
 	freeze = true
 	linear_velocity = Vector3.ZERO
 	angular_velocity = Vector3.ZERO
 	global_transform = home
 	idle = 0.0
+	refill()
+	_whole(true)
 	set_deferred("freeze", false)
 
 

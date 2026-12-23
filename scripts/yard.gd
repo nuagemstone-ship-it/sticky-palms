@@ -13,6 +13,7 @@ var how: int = Dummy.STAND
 var big: float = 1.0
 var again: bool = true            ## finished dummies are replaced by themselves
 var jobs: Jobs
+var machines: Machines
 var tags: Dictionary = {}
 var _pads: Array[Vector3] = []
 var _pad: int = 0
@@ -63,8 +64,16 @@ func _static(n: String, mat: Material) -> StaticBody3D:
 	return b
 
 
+func _exit_tree() -> void:
+	for b: BodyMesh in BodyMesh.spares:
+		b.free()
+	BodyMesh.spares.clear()
+
+
 func begin(p: Player) -> void:
 	player = p
+	for i: int in 4:
+		BodyMesh.keep_spares()
 	for r: int in ITEMS.size():
 		var row: Array = ITEMS[r]
 		for i: int in row.size():
@@ -80,6 +89,11 @@ func begin(p: Player) -> void:
 	add_child(jobs)
 	jobs.position = Vector3(10.6, 0, 6.6)
 	jobs.rotation.y = -1.05
+	machines = Machines.new()
+	machines.yard = self
+	machines.player = p
+	add_child(machines)
+	Sfx.loop("wind", "wind", p.cam, 0.30)
 	spawn(1)
 	for x: int in 2:
 		roof_dummy()
@@ -204,6 +218,7 @@ func _physics_process(dt: float) -> void:
 	if _tidy > 0.0:
 		return
 	_tidy = 0.4
+	BodyMesh.keep_spares()
 	var pieces: int = 0
 	for d: Dummy in Dummy.all.duplicate():
 		if d.middle().y < -12.0:
@@ -314,6 +329,9 @@ func _post(b: Push, at: Vector3, turn: float) -> void:
 	c.rotation.y = turn
 	add_child(c)
 	b.position = Vector3(0, 0.852, 0)
+	if b.label != null:             # the words stand on the front of the post
+		b.label.position = Vector3(0, -0.20, 0.117)
+		b.label.rotation = Vector3.ZERO
 	c.add_child(b)
 
 

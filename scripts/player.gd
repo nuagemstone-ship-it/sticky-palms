@@ -430,10 +430,14 @@ func press(b: String, i: int) -> void:
 		await get_tree().create_timer(0.28, true, false, true).timeout
 		if not paws[i].ctrl.is_button_pressed("by_button"):
 			if i == 0:
-				Game.set_xray(not Game.xray)
-				Sfx.play("click", paws[i].pos, -4.0)
+				toggle_xray()
 			else:
 				set_slow(not slow)
+
+
+func toggle_xray() -> void:
+	Game.set_xray(not Game.xray)
+	Sfx.play("xray_on", head_pos(), -6.0, 0.0, 1.0 if Game.xray else 0.7)
 
 
 func set_slow(on: bool) -> void:

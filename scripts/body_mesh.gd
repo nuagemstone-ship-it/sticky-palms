@@ -128,15 +128,38 @@ func set_xray(on: bool) -> void:
 		coat.shader = load("res://shaders/body.gdshader")
 
 
+## Bodies made in advance, so a cut does not have to wait for them.
+static var spares: Array[BodyMesh] = []
+
+
+static func take_spare() -> BodyMesh:
+	if spares.is_empty():
+		return BodyMesh.new()
+	return spares.pop_back()
+
+
+static func keep_spares() -> void:
+	if spares.size() < 6:
+		var b: BodyMesh = BodyMesh.new()
+		b.open_up()
+		spares.append(b)
+
+
 var _own_bones: ArrayMesh = null
 
 
 ## After a cut a body has its own meshes.
 func wear(skin_: ArrayMesh, bones_: ArrayMesh) -> void:
 	mesh = skin_
-	_own_bones = bones_
 	if flesh != null:
 		flesh.mesh = skin_
+	if bones_ != null:
+		wear_bones(bones_)
+
+
+func wear_bones(bones_: ArrayMesh) -> void:
+	_own_bones = bones_
+	if bones != null:
 		bones.mesh = bones_
 
 

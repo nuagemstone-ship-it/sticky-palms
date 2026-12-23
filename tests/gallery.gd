@@ -14,6 +14,7 @@ func _ready() -> void:
 	add_child(sky)
 	var cam: Camera3D = Camera3D.new()
 	add_child(cam)
+	cam.current = true
 	cam.fov = 40.0
 	cam.far = 400.0
 	call(OS.get_environment("SHOT") if OS.get_environment("SHOT") != "" else "bodies", cam)
@@ -34,21 +35,10 @@ func floor_() -> void:
 	b.add_child(cs)
 	b.position.y = -0.5
 	add_child(b)
-	var st: SurfaceTool = SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	seed(4)
-	for x: int in range(-14, 14):
-		for z: int in range(-14, 14):
-			for t: Array in [[Vector2(0, 0), Vector2(1, 0), Vector2(1, 1)], [Vector2(0, 0), Vector2(1, 1), Vector2(0, 1)]]:
-				var k: float = randf_range(0.93, 1.07)
-				st.set_color(Color(0.36 * k, 0.62 * k, 0.58 * k, 1.0))
-				st.set_uv(Vector2(0, 1))
-				st.set_normal(Vector3.UP)
-				for q: Vector2 in t:
-					st.add_vertex(Vector3(x + q.x, 0, z + q.y) * 1.3)
 	var m: MeshInstance3D = MeshInstance3D.new()
-	m.mesh = st.commit()
+	m.mesh = Mat.model("world")
 	m.material_override = Mat.ground()
+	m.position = Vector3(5, 0, -14)
 	add_child(m)
 
 
@@ -150,6 +140,10 @@ func xrays(cam: Camera3D) -> void:
 	for i: int in 2:
 		add_child(Dummy.make(Transform3D(Basis(Vector3.UP, [0.2, 2.6][i]), Vector3(0.52 - i * 1.04, 0.02, 0.0)), Dummy.STAND))
 	await get_tree().physics_frame
+	for d: Dummy in Dummy.all:
+		if d.parts[1].global_position.x < 0.0:
+			d.hurt_bone(3, 3.0, d.root(3))
+			d.hurt_bone(1, 3.0, d.root(1))
 	Game.set_xray(true)
 
 

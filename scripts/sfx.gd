@@ -7,6 +7,7 @@ var _pool: Array[AudioStreamPlayer3D] = []
 var _next: int = 0
 var _last: Dictionary = {}
 var _loops: Dictionary = {}
+var quiet: bool = false
 var log_: Dictionary = {}                 ## how often each sound was asked for (tests look here)
 
 
@@ -41,7 +42,7 @@ func has(n: String) -> bool:
 
 func play(n: String, at: Vector3, db: float = 0.0, wander: float = 0.06, pitch: float = 1.0) -> void:
 	log_[n] = int(log_.get(n, 0)) + 1
-	if not _lib.has(n):
+	if not _lib.has(n) or quiet:
 		return
 	var now: int = Time.get_ticks_msec()
 	if now - int(_last.get(n, -99)) < 22:      # the same sound twice at once only gets louder, not better

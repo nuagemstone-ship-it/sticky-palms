@@ -35,6 +35,14 @@ static func solid() -> ShaderMaterial:
 
 
 static var _shade: ShaderMaterial
+static var _plain: ShaderMaterial
+
+
+## Without an outline, for small things.
+static func plain() -> ShaderMaterial:
+	if _plain == null:
+		_plain = fresh("solid")
+	return _plain
 
 
 ## For weapons you still have to earn: only a dark shape.
@@ -109,3 +117,38 @@ static func text(s: String, height: float, color: Color = Color(0.98, 0.95, 0.88
 	l.alpha_cut = Label3D.ALPHA_CUT_DISABLED
 	l.texture_filter = BaseMaterial3D.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	return l
+
+
+static var _merged: Dictionary = {}
+
+
+## Several models at fixed places as one: one thing to draw instead of five.
+static func merged(key: String, list: Array) -> ArrayMesh:
+	if _merged.has(key):
+		return _merged[key]
+	var v: PackedVector3Array = PackedVector3Array()
+	var n: PackedVector3Array = PackedVector3Array()
+	var c: PackedColorArray = PackedColorArray()
+	var u: PackedVector2Array = PackedVector2Array()
+	var o: PackedFloat32Array = PackedFloat32Array()
+	for m: Array in list:
+		var me: ArrayMesh = model(m[0])
+		if me == null:
+			continue
+		var a: Array = me.surface_get_arrays(0)
+		v.append_array(Transform3D(Basis.IDENTITY, m[1]) * (a[Mesh.ARRAY_VERTEX] as PackedVector3Array))
+		n.append_array(a[Mesh.ARRAY_NORMAL])
+		c.append_array(a[Mesh.ARRAY_COLOR])
+		u.append_array(a[Mesh.ARRAY_TEX_UV])
+		o.append_array(a[Mesh.ARRAY_CUSTOM0])
+	var arr: Array = []
+	arr.resize(Mesh.ARRAY_MAX)
+	arr[Mesh.ARRAY_VERTEX] = v
+	arr[Mesh.ARRAY_NORMAL] = n
+	arr[Mesh.ARRAY_COLOR] = c
+	arr[Mesh.ARRAY_TEX_UV] = u
+	arr[Mesh.ARRAY_CUSTOM0] = o
+	var mesh: ArrayMesh = ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr, [], {}, Mesh.ARRAY_CUSTOM_RGB_FLOAT << Mesh.ARRAY_FORMAT_CUSTOM0_SHIFT)
+	_merged[key] = mesh
+	return mesh

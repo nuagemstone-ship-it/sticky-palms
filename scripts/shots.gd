@@ -87,15 +87,15 @@ static func _exit(space: PhysicsDirectSpaceState3D, o: Object, hit: Vector3, dir
 static func _nail(space: PhysicsDirectSpaceState3D, who: Dummy, b: int, o: Object, hit: Vector3, dir: Vector3, skip: Array[RID]) -> void:
 	Fx.stick_nail(o as Node3D, hit, dir)
 	Sfx.play("nail_body", hit, 0.0)
-	skip.append((o as CollisionObject3D).get_rid())
-	var q: PhysicsRayQueryParameters3D = PhysicsRayQueryParameters3D.create(hit, hit + dir * 0.42 * who.size, 1 | 2)
+	for r: RigidBody3D in who.parts:
+		if r != null:
+			skip.append(r.get_rid())
+	var q: PhysicsRayQueryParameters3D = PhysicsRayQueryParameters3D.create(hit, hit + dir * 0.62 * who.size, 1 | 2)
 	q.exclude = skip
 	var h: Dictionary = space.intersect_ray(q)
 	if h.is_empty():
 		return
 	var other: Object = h["collider"]
-	if other.has_meta(&"dummy") and other.get_meta(&"dummy") == who:
-		return
 	var n: Hold = Hold.make(who, b, hit + dir * 0.03, other as CollisionObject3D, Fx.me)
 	Fx.keep_nail(n)
 	Game.tell("nailed", {"dummy": who})

@@ -47,5 +47,5 @@ vec3 flash_light(vec3 p, vec3 n) {
 	vec3 to = flash_at.xyz - p;
 	float d2 = dot(to, to);
 	float facing = dot(n, to) / sqrt(d2 + 0.01) * 0.5 + 0.5;
-	return vec3(1.0, 0.72, 0.38) * flash_at.w * facing / (1.0 + d2 * 1.4);
+	return min(vec3(1.0, 0.72, 0.38) * flash_at.w * facing * 0.42 / (1.0 + d2 * 1.6), vec3(1.5));
 }

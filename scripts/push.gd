@@ -17,8 +17,11 @@ var _armed: bool = true
 static func make(text: String, model: String = "button", size: float = 1.0, height: float = 0.050) -> Push:
 	var b: Push = Push.new()
 	var rim: MeshInstance3D = Mat.node("button_rim")
+	rim.material_override = Mat.plain()
+	rim.visibility_range_end = 11.0
 	b.add_child(rim)
 	b.cap = Mat.node(model)
+	b.cap.visibility_range_end = 13.0
 	b.add_child(b.cap)
 	b.scale = Vector3.ONE * size
 	b.radius = 0.095 * size
@@ -26,6 +29,7 @@ static func make(text: String, model: String = "button", size: float = 1.0, heig
 		b.label = Mat.text(text, height)
 		b.label.position = Vector3(0, 0.012, 0.128)
 		b.label.rotation.x = -PI / 2.0
+		b.label.visibility_range_end = 9.0
 		b.add_child(b.label)
 	return b
 

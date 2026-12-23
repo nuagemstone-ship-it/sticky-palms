@@ -397,3 +397,461 @@ func t_loading() -> void:
 	s.queue_free()
 	real(0, Vector3(-0.28, 0.40, -0.10))
 	real(1, Vector3(0.28, 0.40, -0.10))
+
+
+## Grabs part b of a dummy with hand i where it is.
+func grab_part(i: int, d: Dummy, b: int) -> void:
+	var at: Vector3 = d.parts[b].global_position
+	var side: float = -1.0 if i == 0 else 1.0
+	real(i, pl.origin.to_local(at + Vector3(0.03 * side, 0.03, 0.05)), (Vector3(-0.2 * side, -0.5, -1)).normalized())
+	await frames(3)
+	press(i, true)
+	await frames(3)
+
+
+func t_ripping() -> void:
+	place(Vector3(0, 0.6, 14.5))
+	for what: Array in [[5, 1, 5, "a hand"], [4, 1, 4, "a forearm"], [2, 1, 2, "the head"], [0, 1, 1, "the body at the waist"]]:
+		var d: Dummy = await dummy(Vector3(0.0, 0, 13.95), Dummy.LIMP)
+		await frames(hz / 2)
+		var a: Hold = null
+		for i: int in 2:
+			var b: int = what[i]
+			pl.paws[i].hold = Hold.make(d, b, d.parts[b].global_position, pl.paws[i].fist, pl.paws[i])
+			real(i, pl.origin.to_local(d.parts[b].global_position))
+			press(i, true)
+			await frames(1)
+			pl.paws[i].hold.at = Vector3.ZERO
+			pl.paws[i].hold.repin()
+		await frames(4)
+		# lift it up in front of you, then pull apart
+		var p0: Vector3 = pl.paws[0].ctrl.position
+		var p1: Vector3 = pl.paws[1].ctrl.position
+		var m0: Vector3 = Vector3(-0.12, 0.45, -0.45)
+		var m1: Vector3 = Vector3(0.12, 0.45, -0.45)
+		for i: int in hz / 2:
+			real(0, p0.lerp(m0, float(i) / (hz / 2)))
+			real(1, p1.lerp(m1, float(i) / (hz / 2)))
+			await get_tree().process_frame
+		var pulled: float = 0.0
+		var was: int = d.state[what[2]]
+		Sfx.log_.clear()
+		for i: int in hz * 2:
+			var k: float = float(i) / hz * 0.45
+			real(0, m0 + Vector3(-k, 0, 0))
+			real(1, m1 + Vector3(k, 0, 0))
+			await get_tree().process_frame
+			pulled = maxf(pulled, d.stretch[what[2]])
+			if d.state[what[2]] == Dummy.OFF:
+				break
+		var loose: String = ""
+		for j: int in range(1, 9):
+			if d.state[j] == Dummy.OFF:
+				loose += Dummy.NAMES[j] + " "
+		check("two hands rip off %s" % what[3], loose != "", "%s stretched %.2f m, cracks %d" % [loose, pulled, int(Sfx.log_.get("crack", 0))])
+		press(0, false)
+		press(1, false)
+		await frames(6)
+		check("  and the rest stays calm", d.middle().length() < 40.0 and d.parts[1].linear_velocity.length() < 12.0, "%.1f m/s" % d.parts[1].linear_velocity.length())
+	# pulled only a little it goes back together
+	var e: Dummy = await dummy(Vector3(0.0, 0, 13.95), Dummy.LIMP)
+	e.give(4)
+	e.parts[4].apply_central_impulse(Vector3(-1.5, 1, 0))
+	await frames(hz)
+	check("pulled only a little, it slips back", e.state[4] == Dummy.ON, str(e.state[4]))
+	real(0, Vector3(-0.28, 0.40, -0.10))
+	real(1, Vector3(0.28, 0.40, -0.10))
+
+
+## Swings what hand 1 holds through a point: the edge first, at v m/s.
+func swing(it: Item, at: Vector3, way: Vector3, blade: Vector3, v: float, reach_: float) -> void:
+	# the hand is reach_ behind the point, along the blade
+	var g: Basis
+	var z: Vector3 = -blade.normalized()              # blade runs along -z of the grip pose
+	var y: Vector3 = -way.normalized()                # the edge looks along -y
+	g = Basis(y.cross(z), y, z).orthonormalized()
+	var h: Vector3 = at - blade.normalized() * reach_
+	var n: int = maxi(6, roundi(0.9 / v * hz))
+	pl.paws[1].ctrl.global_transform = Transform3D(g, h - way.normalized() * 0.45)
+	pl.paws[1].point.global_transform = pl.paws[1].ctrl.global_transform
+	await frames(8)
+	for i: int in n:
+		pl.paws[1].ctrl.global_transform = Transform3D(g, h + way.normalized() * (0.9 * float(i + 1) / n - 0.45))
+		pl.paws[1].point.global_transform = pl.paws[1].ctrl.global_transform
+		await get_tree().process_frame
+		if it is Blade and (it as Blade).stuck_in != null:
+			break
+
+
+func t_cutting() -> void:
+	place(Vector3(0, 0.6, 14.5))
+	var s: Blade = give(1, "sword") as Blade
+	await frames(6)
+	# fast and sideways through the chest, tilted
+	var d: Dummy = await dummy(Vector3(0.0, 0, 13.65))
+	var before: int = Dummy.all.size()
+	var bones0: int = (d.bone_k[1]["v"] as PackedVector3Array).size()
+	await swing(s, d.parts[1].global_position + Vector3(0, 0.02, 0), Vector3(-1, -0.25, 0), Vector3(0, 0.0, -1), 9.0, 0.45)
+	await frames(4)
+	check("a fast swing goes through the body", Dummy.all.size() > before, "%d pieces" % Dummy.all.size())
+	var other: Dummy = null
+	for x: Dummy in Dummy.all:
+		if x != d and x.piece and (other == null or x.has(1)):
+			other = x
+	if other != null:
+		check("both halves have parts and bones", d.count() >= 1 and other.count() >= 1 and d.look.opened and other.look.opened, "%d + %d parts" % [d.count(), other.count()])
+		var v0: int = (d.skin_k[1]["v"] as PackedVector3Array).size() if d.skin_k[1] != null else 0
+		var v1: int = (other.skin_k[1]["v"] as PackedVector3Array).size() if other.skin_k[1] != null else 0
+		check("the cut goes through the chest itself", v0 > 30 and v1 > 30 and bones0 > 0, "%d / %d corners" % [v0, v1])
+		await frames(hz)
+		check("the halves lie apart", d.middle().distance_to(other.middle()) > 0.12, "%.2f m" % d.middle().distance_to(other.middle()))
+		# cut a half again
+		var big: Dummy = d if d.count() > other.count() else other
+		var n: int = Dummy.all.size()
+		var b: int = 4 if big.has(4) else big.core()
+		var plane: Plane = Plane(big.parts[b].global_basis * BodyMesh.dir(-1), (big.parts[b].global_basis * BodyMesh.dir(-1)).dot(big.parts[b].global_position))
+		big.slice(plane, [b])
+		await frames(4)
+		check("a half can be cut again", Dummy.all.size() > n, "%d pieces" % Dummy.all.size())
+	# medium: stuck
+	d = await dummy(Vector3(0.0, 0, 13.65))
+	before = Dummy.all.size()
+	await swing(s, d.parts[1].global_position + Vector3(0, 0.02, 0), Vector3(-1, -0.1, 0), Vector3(0, 0.0, -1), 3.4, 0.45)
+	check("medium speed gets stuck", s.stuck_in == d and Dummy.all.size() == before, "stuck %s" % [s.stuck_in != null])
+	var was: bool = s.stuck_in != null
+	real(1, Vector3(0.45, 0.85, 0.1))
+	await frames(hz / 2)
+	check("and comes out when you pull", s.stuck_in == null and was)
+	# slow: only a line
+	d = await dummy(Vector3(0.0, 0, 13.65))
+	before = Dummy.all.size()
+	await swing(s, d.parts[1].global_position + Vector3(0, 0.02, 0.0), Vector3(-1, 0.0, 0), Vector3(0, 0.0, -1), 1.0, 0.72)
+	check("slow only leaves a cut", s.stuck_in == null and d.look.marks > 0 and Dummy.all.size() == before, "%d marks, stuck %s, %d -> %d" % [d.look.marks, s.stuck_in != null, before, Dummy.all.size()])
+	press(1, false)
+	await frames(2)
+	s.queue_free()
+	# a stab with the knife
+	var k: Blade = give(1, "knife") as Blade
+	d = await dummy(Vector3(0.0, 0, 13.75))
+	var c: Vector3 = d.parts[1].global_position
+	pl.paws[1].ctrl.global_transform = Transform3D(Basis.IDENTITY, c + Vector3(0, 0, 0.60))
+	pl.paws[1].point.global_transform = pl.paws[1].ctrl.global_transform
+	await frames(10)
+	for i: int in 10:
+		pl.paws[1].ctrl.global_position = c + Vector3(0, 0, 0.60 - 0.042 * (i + 1))
+		await get_tree().process_frame
+		if k.stuck_in != null:
+			break
+	check("a stab goes in and stays", k.stuck_in == d, "%s" % [k.stuck_in])
+	press(1, false)
+	await frames(hz / 2)
+	check("let go, it stays in the body", k.stuck_in == d and k.state == Item.LOOSE and k.global_position.distance_to(d.middle()) < 0.5, "%.2f m" % k.global_position.distance_to(d.middle()))
+	k.queue_free()
+	real(1, Vector3(0.28, 0.40, -0.10))
+
+
+func t_reactions() -> void:
+	place(Vector3(0, 0.6, 14.5))
+	var d: Dummy = await dummy(Vector3(0, 0, 12.0))
+	await frames(hz)
+	var a: Vector3 = d.middle()
+	d.shot(1, a + Vector3(0, 0, 0.1), Vector3(0, 0, -1), 9.0, 0.008, 0.3)
+	await frames(roundi(hz * 0.4))
+	check("a body shot makes it stagger, not drop", d.ko <= 0.0 and d.parts[1].global_basis.y.y > 0.6 and d.middle().distance_to(a) > 0.03, "moved %.2f m, upright %.2f" % [d.middle().distance_to(a), d.parts[1].global_basis.y.y])
+	for i: int in 5:
+		d.shot(1, d.middle() + Vector3(0, 0, 0.1), Vector3(0, 0, -1), 9.0, 0.008, 0.3)
+		await frames(5)
+	check("more of them bring it down", d.ko > 0.0)
+	d = await dummy(Vector3(0, 0, 12.0))
+	d.hurt_bone(3, 2.0, d.root(3))
+	await frames(hz)
+	check("a broken arm hangs loose", not d._usable(3) and d.bone[3] <= 0.0 and d.state[3] == Dummy.ON)
+	check("a broken bone is marked for the x-ray", d.look.joints[3].z == 1.0)
+	# a strong gun goes on into the next one
+	main.yard.clear()
+	await frames(2)
+	var line: Array[Dummy] = []
+	for i: int in 2:
+		var x: Dummy = Dummy.make(Transform3D(Basis.IDENTITY, Vector3(0, 0.03, 12.6 - i * 0.8)), Dummy.STAND)
+		main.yard.add_child(x)
+		line.append(x)
+	await frames(hz / 2)
+	var g: Gun = give(1, "rifle") as Gun
+	await frames(4)
+	aim_at(1, line[0].parts[1].global_position, Vector3(0.05, 0.30, -0.35))
+	await frames(8)
+	press(1, true, true)
+	await frames(2)
+	press(1, true, false)
+	await frames(2)
+	check("a rifle goes through into the next one", line[0].look.marks > 0 and line[1].look.marks > 0, "%d / %d marks" % [line[0].look.marks, line[1].look.marks])
+	var out: bool = false
+	for i: int in 10:
+		out = out or line[0].look.marks_b[i].w == 3.0
+	check("the way out is a torn hole", out)
+	press(1, false)
+	await frames(2)
+	g.queue_free()
+	# shotgun near and far
+	var hurt: Array[float] = []
+	for far: float in [1.2, 11.0]:
+		d = await dummy(Vector3(0, 0, 13.6 - far))
+		g = give(1, "shotgun") as Gun
+		await frames(4)
+		aim_at(1, d.parts[1].global_position, Vector3(0.05, 0.30, -0.35))
+		await frames(8)
+		press(1, true, true)
+		await frames(2)
+		press(1, true, false)
+		hurt.append(1.0 - d.life)
+		check("shotgun at %d m opens the body: %s" % [roundi(far), "yes" if d.look.opened else "no"], d.look.opened == (far < 5.0))
+		press(1, false)
+		await frames(2)
+		g.queue_free()
+	check("the shotgun hurts far more up close", hurt[0] > hurt[1] * 3.0, "%.2f / %.2f" % [hurt[0], hurt[1]])
+	real(1, Vector3(0.28, 0.40, -0.10))
+
+
+func t_xray() -> void:
+	place(Vector3(0, 0.6, 14.5))
+	var d: Dummy = await dummy(Vector3(0, 0, 12.0))
+	check("an unhurt body draws no bones", d.look.bones == null and not d.look.opened)
+	# the button on the left wrist, pushed with the right hand
+	real(0, Vector3(-0.12, 0.42, -0.35), Vector3(0.5, 0, -1), Vector3(0, 1, 0.2))
+	real(1, Vector3(0.3, 0.42, -0.2))
+	await frames(8)
+	var av: Avatar = null
+	for n: Node in pl.get_children():
+		if n is Avatar:
+			av = n
+	var at: Vector3 = av._btn.global_position
+	var from: Vector3 = at + av._btn.global_basis.y.normalized() * 0.25
+	for i: int in 16:
+		var p: Vector3 = from.lerp(at + av._btn.global_basis.y.normalized() * 0.02, float(i) / 15.0)
+		var dir: Vector3 = (at - from).normalized()
+		pl.paws[1].point.global_transform = Transform3D(Basis.looking_at(dir, Vector3.RIGHT), p - dir * 0.085)
+		pl.paws[1].ctrl.global_transform = Transform3D(pl.paws[1].point.global_basis, p - dir * 0.085)
+		await get_tree().process_frame
+	check("a finger on the wrist button switches the x-ray on", Game.xray, "%.3f m" % (pl.paws[1].shown() - pl.paws[1].aim().z * 0.085).distance_to(at))
+	check("now you see its bones", d.look.bones != null and d.look.bones.visible)
+	real(1, Vector3(0.3, 0.42, -0.2))
+	await frames(6)
+	Game.set_xray(false)
+	await frames(3)
+	check("off again: the bones are gone", d.look.bones == null)
+	real(0, Vector3(-0.28, 0.40, -0.10))
+	real(1, Vector3(0.28, 0.40, -0.10))
+
+
+func t_yard() -> void:
+	main.yard.clear()
+	await frames(3)
+	place(Vector3(0, 0.62, 4.0))
+	await frames(6)
+	# push the first button on the desk
+	var b: Push = null
+	for x: Push in Push.all:
+		if x.label != null and x.label.text == "+1":
+			b = x
+	var up: Vector3 = b.global_basis.y.normalized()
+	for i: int in 14:
+		var p: Vector3 = b.global_position + up * lerpf(0.30, 0.03, float(i) / 13.0)
+		pl.paws[1].ctrl.global_position = p
+		pl.paws[1].point.global_position = p
+		await get_tree().process_frame
+	await frames(3)
+	check("the button makes a dummy", main.yard.whole_ones() == 1, str(main.yard.whole_ones()))
+	real(1, Vector3(0.28, 0.40, -0.10))
+	for i: int in 9:
+		main.yard.spawn(1)
+	check("never more than %d at once" % Yard.MOST, main.yard.whole_ones() <= Yard.MOST, str(main.yard.whole_ones()))
+	var d: Dummy = null
+	for x: Dummy in Dummy.all:
+		d = x
+	for i: int in 14:
+		d.slice(Plane(Vector3.UP.rotated(Vector3.RIGHT, i * 0.7), 0.1 + d.middle().y * 0.0 + (Vector3.UP.rotated(Vector3.RIGHT, i * 0.7)).dot(d.middle())), [0, 1, 2, 3, 4, 5, 6, 7, 8])
+		for x: Dummy in Dummy.all.duplicate():
+			if x.piece and x.count() > 1:
+				x.slice(Plane(Vector3.RIGHT, x.middle().x + 0.01), [x.core()])
+		await frames(2)
+	await frames(hz)
+	var pieces: int = 0
+	for x: Dummy in Dummy.all:
+		pieces += int(x.piece)
+	check("old pieces are cleaned up", pieces <= Yard.PIECES, str(pieces))
+	# lift
+	main.yard.clear()
+	place(Vector3(-7.4, 0.95, -25.0))
+	await frames(hz / 2)
+	main.yard.lift.call_to(true)
+	var worst: float = 0.0
+	for i: int in hz * 9:
+		await get_tree().process_frame
+		worst = maxf(worst, absf(pl.body.global_position.y - 0.56 - main.yard.lift.position.y))
+	check("the lift takes you to the roof", main.yard.lift.position.y > 24.1 and pl.body.global_position.y > 24.5, "%.2f / %.2f" % [main.yard.lift.position.y, pl.body.global_position.y])
+	check("and you stand on it all the way", worst < 0.20, "%.3f m" % worst)
+	# push one off the roof
+	main.yard.roof_dummy()
+	await frames(hz / 2)
+	for x: Dummy in Dummy.all:
+		if x.roof:
+			d = x
+	Game.best.erase("drop")
+	d.fling(1, Vector3(0, 1.5, 6.5))
+	await frames(hz * 4)
+	check("a push over the edge is a long way down", float(Game.best.get("drop", 0.0)) > 18.0 and d.middle().y < 1.0, "%.1f m" % float(Game.best.get("drop", 0.0)))
+	check("and it breaks things", d.life <= 0.0)
+	place(Vector3(0, 0.6, 14.5))
+
+
+func t_machines() -> void:
+	main.yard.clear()
+	place(Vector3(0, 0.6, 14.5))
+	var m: Machines = main.yard.machines
+	Game.stats.clear()
+	var d: Dummy = m._dummy(Vector3(19.0, 0.42, -8.0), Dummy.LIMP)
+	await frames(hz)
+	m._press_to = 1.0
+	await frames(hz * 2)
+	check("the press crushes", int(Game.stats.get("crushed", 0)) > 0 and d.bone[1] <= 0.0)
+	m._press_to = 0.0
+	await frames(hz * 3)
+	check("and goes up again", m.head.position.y > 3.4)
+	main.yard.clear()
+	await m._rig_load()
+	await frames(hz)
+	check("the rig holds a dummy by its hands", m._rig.size() == 2 and m._rig_dummy.middle().y > 0.6, "%.2f m" % (m._rig_dummy.middle().y if is_instance_valid(m._rig_dummy) else -1.0))
+	m.rig_lever.by = pl.paws[0]
+	for i: int in hz * 5:
+		m.rig_lever.value = 1.0
+		m.rig_lever.by = null
+		await get_tree().process_frame
+		if int(Game.stats.get("rigged", 0)) > 0:
+			break
+	m.rig_lever.value = 0.0
+	check("and pulls it apart", int(Game.stats.get("rigged", 0)) > 0, "span %.2f" % m._span)
+	main.yard.clear()
+	for i: int in 3:
+		m._dummy(Vector3(21.2 + i * 0.95, 0.05, -24.6), Dummy.STAND, PI)
+	await frames(hz / 2)
+	m._pull = 1.0
+	await frames(hz * 4)
+	var high: float = m.ball.global_position.y
+	m._pull = 0.0
+	await frames(hz * 3)
+	check("the wrecking ball swings and hits", high > 4.0 and int(Game.stats.get("wrecked", 0)) > 0, "drawn up to %.1f m" % high)
+	main.yard.clear()
+	m._cannon_load()
+	await frames(hz / 2)
+	Game.best.erase("throw")
+	m._cannon_fire()
+	await frames(hz * 5)
+	check("the cannon shoots one far", float(Game.best.get("throw", 0.0)) > 20.0, "%.1f m" % float(Game.best.get("throw", 0.0)))
+	main.yard.clear()
+	m._cart_load()
+	await frames(hz / 2)
+	m._cart_on = true
+	m._cart_v = 1.0
+	await frames(hz * 5)
+	check("the cart crashes with one on it", int(Game.stats.get("crash", 0)) > 0)
+	await frames(hz * 5)
+	check("and comes back", m.cart.position.z > 12.2, "%.1f" % m.cart.position.z)
+	main.yard.clear()
+	m.range_on = true
+	place(Vector3(28.5, 0.6, 14.6))
+	await frames(hz)
+	var on: int = 0
+	for t: Dummy in m._targets:
+		on += int(t != null)
+	check("targets ride on the range", on == 3, str(on))
+	m.range_on = false
+	for i: int in 3:
+		m._drop_target(i)
+	# bombs
+	main.yard.clear()
+	place(Vector3(0, 0.6, 14.5))
+	d = await dummy(Vector3(0.3, 0, 8.0))
+	var g: Gadget = Item.make("grenade") as Gadget
+	main.yard.add_child(g)
+	g.global_position = Vector3(0.0, 0.1, 8.3)
+	g.armed = true
+	g.fuse = 0.2
+	await frames(hz)
+	check("a grenade tears one apart", d.life <= 0.0 and not is_instance_valid(g))
+	d = await dummy(Vector3(0.3, 0, 8.0))
+	var c: Gadget = Item.make("charge") as Gadget
+	main.yard.add_child(c)
+	c.global_position = d.middle() + Vector3(0, 0, 0.17)
+	c.left_alone()
+	await frames(4)
+	check("a charge sticks to a body", c._on != null)
+	Item.set_off(pl.paws[0])
+	await frames(hz)
+	check("and goes off by hand", not is_instance_valid(c) and d.life <= 0.0)
+	# nails
+	main.yard.clear()
+	await frames(2)
+	d = Dummy.make(Transform3D(Basis(Vector3.RIGHT, -PI / 2.0), Vector3(0, 0.16, 12.2)), Dummy.LIMP)      # lying on its back
+	main.yard.add_child(d)
+	await frames(hz)
+	place(Vector3(0, 0.6, 12.75))
+	var n: Gun = give(1, "nailgun") as Gun
+	await frames(4)
+	aim_at(1, d.parts[1].global_position, Vector3(0.05, 0.80, -0.62))
+	await frames(8)
+	press(1, true, true)
+	await frames(3)
+	press(1, true, false)
+	check("a nail pins a body to the ground", d.holders.size() == 1, "%s %d holds, %d marks, gun %s dummy %s dir %s" % [str(Sfx.log_.get("nail_body", 0)), d.holders.size(), d.look.marks, n.visual.global_position, d.parts[1].global_position, -n.visual.global_basis.z])
+	press(1, false)
+	await frames(2)
+	n.queue_free()
+	place(Vector3(0, 0.6, 14.5))
+	# force tool
+	d = await dummy(Vector3(0.0, 0, 10.0), Dummy.LIMP)
+	var f: Force = give(1, "force") as Force
+	await frames(4)
+	aim_at(1, d.parts[1].global_position, Vector3(0.12, 0.45, -0.35))
+	await frames(6)
+	press(1, true, true)
+	await frames(hz * 2)
+	check("the force tool pulls one in", d.middle().distance_to(pl.head_pos()) < 2.6, "%.2f m" % d.middle().distance_to(pl.head_pos()))
+	f.button(pl.paws[1])
+	await frames(6)
+	check("and shoots it away", d.parts[1].linear_velocity.length() > 8.0, "%.1f m/s" % d.parts[1].linear_velocity.length())
+	press(1, false)
+	await frames(2)
+	f.queue_free()
+	real(1, Vector3(0.28, 0.40, -0.10))
+
+
+func t_saving() -> void:
+	Game.saving = true
+	Game.points = 345
+	Game.unlocked = {"revolver": true}
+	Game.nudge("jump", 1)
+	Game.save_game()
+	Game.points = 0
+	Game.unlocked = {}
+	Game.step["jump"] = 2
+	Game.load_game()
+	check("it saves and loads by itself", Game.points == 345 and Game.has("revolver") and int(Game.step["jump"]) == 3 and is_equal_approx(Game.t("jump"), 1.35))
+	Game.nudge("jump", -1)
+	Game.saving = false
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(Game.SAVE))
+	Game.free_all = false
+	Game.unlocked = {}
+	Game.points = 100
+	var r: Item = item("revolver")
+	check("a weapon has to be earned", r.locked() and not r._buy(pl.paws[1]))
+	Game.points = 300
+	check("with enough points you get it", r._buy(pl.paws[1]) and not r.locked() and Game.points == 50)
+	Game.free_all = true
+	# jobs
+	var j: Jobs = main.yard.jobs
+	j.now[0] = 0
+	j.count[0] = 0
+	var p0: int = Game.points
+	for i: int in 3:
+		Game.tell("shot", {"part": 2})
+	check("a job brings points and makes room for a new one", Game.points >= p0 + 60 and j.now[0] != 0 and j.now.size() == 3)

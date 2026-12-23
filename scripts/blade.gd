@@ -9,7 +9,8 @@ var _wall: bool = false
 var _scratch: Dictionary = {}          ## dummy -> [part, first point, mark place, time]
 var _cool: float = 0.0
 var _out: Vector3 = Vector3.ZERO       ## the way it comes out again
-var _deep: float = 0.0
+var _base: float = 0.0                 ## it went in deeper than the hand pushed: that much does not count as pulling
+var _asked: PackedVector3Array = PackedVector3Array()   ## where the hand wants the blade: a blade that slips is not a swing
 
 
 func _held_mask() -> int:
@@ -17,6 +18,7 @@ func _held_mask() -> int:
 
 
 func _build() -> void:
+	own_layer = 32
 	super._build()
 	collision_mask = 1 | 8
 
@@ -43,8 +45,28 @@ func _physics_process(dt: float) -> void:
 		# pull it out: far enough back the way it came
 		var pull: Vector3 = goal().origin - global_position
 		main.buzz(clampf(pull.length() * 4.0, 0.0, 0.6), 0.02)
-		if pull.dot(_out) > 0.085 or pull.length() > 0.26:
+		_base = clampf(pull.dot(_out), 0.0, _base)
+		if pull.dot(_out) > _base + 0.085 or pull.length() > 0.55:
 			_free(true)
+
+
+## A slow edge rests on the skin instead of sinking in; a fast one is not stopped by it.
+func _rest_on_skin(speed: float) -> void:
+	var solid: bool = collision_mask & Dummy.LAYER != 0
+	if solid and (speed > 2.2 or stuck_in != null or state != HELD):
+		collision_mask = 1 | 8
+	elif not solid and speed < 1.7 and stuck_in == null and _cool <= 0.0 and state == HELD:
+		var q: PhysicsShapeQueryParameters3D = PhysicsShapeQueryParameters3D.new()
+		var cs: CollisionShape3D = null
+		for n: Node in get_children():
+			if n is CollisionShape3D:
+				cs = n
+				break
+		q.shape = cs.shape
+		q.transform = cs.global_transform
+		q.collision_mask = Dummy.LAYER
+		if get_world_3d().direct_space_state.intersect_shape(q, 1).is_empty():
+			collision_mask = 1 | 2 | 8
 
 
 func _free(noise: bool) -> void:
@@ -78,11 +100,21 @@ func _swing(dt: float) -> void:
 		_tips = now
 		return
 	var ts: float = Engine.time_scale
+	var ask: PackedVector3Array = PackedVector3Array()
+	var hand_v: float = INF
+	if state == HELD and main != null:
+		var g: Transform3D = goal()
+		for p: Vector3 in _points():
+			ask.append(g * p)
+		if _asked.size() == ask.size():
+			hand_v = maxf((ask[5] - _asked[5]).length(), (ask[2] - _asked[2]).length()) / dt * ts
+	_asked = ask
 	var body_v: Vector3 = player.velocity if state == HELD and player != null else Vector3.ZERO
 	var tip_v: Vector3 = (now[5] - _tips[5]) / dt * ts - body_v * 0.5
 	var fwd: Vector3 = -global_basis.z.normalized()
 	var fast: float = 0.0
 	var space: PhysicsDirectSpaceState3D = get_world_3d().direct_space_state
+	_rest_on_skin(maxf(tip_v.length(), hand_v if hand_v != INF else 9.0))
 	# the tip first: a stab
 	if tip_v.dot(fwd) > float(d["stab"]) and tip_v.dot(fwd) > tip_v.length() * 0.62:
 		var q: PhysicsRayQueryParameters3D = PhysicsRayQueryParameters3D.create(_tips[5] - fwd * 0.05, now[5] + fwd * 0.02, Dummy.LAYER | (1 if state == LOOSE or tip_v.length() > 5.0 else 0))
@@ -103,20 +135,20 @@ func _swing(dt: float) -> void:
 	for i: int in now.size():
 		var v: Vector3 = (now[i] - _tips[i]) / dt * ts - body_v * 0.5
 		fast = maxf(fast, v.length())
-		if v.length() < 0.35 or v.length() > 90.0:
+		if v.length() < 0.20 or v.length() > 90.0:
 			continue
 		var q: PhysicsRayQueryParameters3D = PhysicsRayQueryParameters3D.create(_tips[i] - v.normalized() * 0.03, now[i] + v.normalized() * 0.03, Dummy.LAYER)
 		var h: Dictionary = space.intersect_ray(q)
 		if h.is_empty() or not (h["collider"] as Object).has_meta(&"dummy"):
 			continue
-		if _cut(h, v, now, i):
+		if _cut(h, v.limit_length(hand_v * 1.25 + 0.3) if hand_v != INF else v, now, i):
 			_tips.clear()
 			return
 	if fast > 6.0 and _whoosh <= 0.0 and state == HELD:
 		_whoosh = 0.32
 		Sfx.play("swing", now[5], clampf(-15.0 + fast, -12.0, -2.0), 0.12, 1.25)
 	_tips = now
-	for k: Object in _scratch.keys():
+	for k: int in _scratch.keys():
 		if Item.age_ms() - int(_scratch[k][3]) > 150:
 			_scratch.erase(k)
 
@@ -148,8 +180,9 @@ func _cut(h: Dictionary, v: Vector3, now: PackedVector3Array, _i: int) -> bool:
 		_lodge(who, b, at, v, line)
 		return true
 	# slow: the skin opens along the way the edge takes
-	if _scratch.has(who) and int(_scratch[who][0]) == b:
-		var it: Array = _scratch[who]
+	var key: int = who.get_instance_id()
+	if _scratch.has(key) and int(_scratch[key][0]) == b:
+		var it: Array = _scratch[key]
 		if who.parts[b] != null:
 			var first: Vector3 = who.parts[b].global_transform * (it[1] as Vector3)
 			if first.distance_to(at) > 0.012:
@@ -163,7 +196,7 @@ func _cut(h: Dictionary, v: Vector3, now: PackedVector3Array, _i: int) -> bool:
 					it[1] = who.parts[b].global_transform.affine_inverse() * at
 					it[2] = -1
 	else:
-		_scratch[who] = [b, who.parts[b].global_transform.affine_inverse() * at, -1, Item.age_ms()]
+		_scratch[key] = [b, who.parts[b].global_transform.affine_inverse() * at, -1, Item.age_ms()]
 		who.wake()
 	return false
 
@@ -259,6 +292,7 @@ func _stick(who: Dummy, b: int, at: Vector3, apart: Vector3, out: Vector3) -> vo
 	stuck_in = who
 	stuck_part = b
 	_out = out
+	_base = 0.30
 	linear_velocity = who.parts[b].linear_velocity
 	_holds.append(Hold.make(who, b, at, self, self))
 	_holds.append(Hold.make(who, b, at + apart, self, self))

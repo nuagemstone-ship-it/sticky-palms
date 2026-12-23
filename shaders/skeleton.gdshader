@@ -51,7 +51,7 @@ void fragment() {
 	if (xray > 0.5) {
 		vec3 hue = mix(vec3(1.05, 1.10, 1.12), vec3(1.6, 0.62, 0.10) * (1.0 + 0.45 * sin(TIME * 7.0)), broken);
 		c = mix(hue * 0.16, hue, smoothstep(0.0, 0.7, face) * COLOR.a) * (0.85 + b * 0.4);
-		c *= (UV.x > 1.5 && UV.y < 0.5) ? 0.4 : 1.0;
+		c *= (UV.x > 1.5 && UV.y < 0.5) ? 0.4 : mix(0.03, 1.0, smoothstep(0.12, 0.45, COLOR.g));
 	}
 	ALBEDO = haze(c, wpos, CAMERA_POSITION_WORLD);
 }

@@ -22,6 +22,10 @@ func _ready() -> void:
 	player = Player.new()
 	add_child(player)
 	yard.begin(player)
+	if not shots:
+		var w: Warm = Warm.new()
+		w.player = player
+		add_child(w)
 	if not vr and not shots:
 		player.enter_flat()
 

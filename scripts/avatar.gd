@@ -4,7 +4,11 @@ extends Node3D
 
 var player: Player
 var look: BodyMesh
-var _low: Vector3 = Vector3.ZERO
+var _btn: Node3D
+var _cap: MeshInstance3D
+var _lit: ShaderMaterial
+var _pressed: bool = false
+var _in: float = 0.0
 
 
 func _init() -> void:
@@ -19,6 +23,16 @@ func _ready() -> void:
 		l.top_level = true
 		add_child(l)
 		player.wrist.append(l)
+	_btn = Node3D.new()
+	_btn.top_level = true
+	add_child(_btn)
+	var rim: MeshInstance3D = Mat.node("button_rim")
+	rim.scale = Vector3.ONE * 0.27
+	_btn.add_child(rim)
+	_cap = Mat.node("button_grey", true)
+	_cap.scale = Vector3.ONE * 0.27
+	_btn.add_child(_cap)
+	_lit = _cap.material_override
 
 
 ## The pose of one bone: the line from a to b in the rest pose goes to the line from x to y in the world.
@@ -95,8 +109,36 @@ func _process(_dt: float) -> void:
 		lo = lo.min(pose.origin - Vector3.ONE * 0.25)
 		hi = hi.max(pose.origin + Vector3.ONE * 0.25)
 		_wrist(i, p, pose, elbow, w)
+	_button()
+	look.set_xray(Game.xray)
 	look.fit(lo, hi)
 	look.show_pose()
+
+
+## Push it with a finger of the other hand: the skeletons show through.
+func _button() -> void:
+	var p: Paw = player.paws[0]
+	var pose: Transform3D = p.pose()
+	var x: Transform3D = _wrist_at[0]
+	_btn.global_transform = Transform3D(x.basis, x.origin + x.basis * Vector3(0.0, 0.0, -0.004)) * Transform3D(Basis(Vector3.RIGHT, PI / 2.0), Vector3(0, -0.036, 0))
+	var q: Paw = player.paws[1]
+	var tip: Vector3 = q.shown() - q.aim().z * 0.085
+	var c: Vector3 = _btn.global_position
+	var near: float = minf(tip.distance_to(c), q.shown().distance_to(c) - 0.02)
+	var down: bool = near < 0.050 and not q.busy() and pose.origin.distance_to(q.shown()) > 0.02
+	if down and not _pressed:
+		player.toggle_xray()
+		q.buzz(0.7, 0.05)
+		p.buzz(0.5, 0.05)
+	if down or near > 0.075:
+		_pressed = down
+	_in = lerpf(_in, 1.0 if down else 0.0, 0.3)
+	_cap.position.y = -0.007 * _in
+	_lit.set_shader_parameter("tint", Color(0.75, 1.0, 1.25) if Game.xray else Color(1, 1, 1))
+	_lit.set_shader_parameter("dim", 1.7 if Game.xray else 1.0)
+
+
+var _wrist_at: Array[Transform3D] = [Transform3D.IDENTITY, Transform3D.IDENTITY]
 
 
 func _wrist(i: int, p: Paw, pose: Transform3D, elbow: Vector3, w: Vector3) -> void:
@@ -106,10 +148,11 @@ func _wrist(i: int, p: Paw, pose: Transform3D, elbow: Vector3, w: Vector3) -> vo
 	up = (up - d * up.dot(d)).normalized()
 	var at: Vector3 = w - d * 0.075 + up * 0.052
 	var right: Vector3 = d.cross(up)
-	l.global_transform = Transform3D(Basis(right, -d.cross(right) if false else d, right.cross(d)), at)
+	l.global_transform = Transform3D(Basis(right, d, right.cross(d)), at)
+	_wrist_at[i] = l.global_transform
 	if p.item is Gun:
 		l.text = (p.item as Gun).status()
 	elif i == 0:
 		l.text = "%d\nPOINTS" % Game.points
 	else:
-		l.text = "X-RAY" if Game.xray else ("SLOW" if player.slow else "")
+		l.text = "SLOW" if player.slow else ""

@@ -148,3 +148,158 @@ func dbg() -> void:
 	await frames(5)
 	print("cam ", pl.cam.global_position, " origin ", pl.origin.global_position, " paw ", pl.paws[1].shown(), " target ", pl.paws[1].target(), " ctrl ", pl.paws[1].ctrl.global_position, " chest bone ", pl.look.get_bone(1).origin, " neck ", pl.look.get_bone(1) * Vector3(0, 0.41, 0), " hand ", pl.look.get_bone(8) * BodyMesh.on_arm(1, 0.59))
 	print(pl.look.custom_aabb, pl.look.visible, " ", pl.look.is_visible_in_tree())
+
+
+func rip() -> void:
+	main.yard.clear()
+	_me()
+	var d: Dummy = Dummy.make(Transform3D(Basis(Vector3.UP, PI), Vector3(0.0, 0.22, 11.98)), Dummy.LIMP)
+	main.yard.add_child(d)
+	hand(0, Vector3(-0.36, 0.40, 12.10), Vector3(0.3, 0, -1))
+	hand(1, Vector3(0.36, 0.40, 12.10), Vector3(-0.3, 0, -1))
+	await frames(3)
+	for i: int in 2:
+		var b: int = 8 if i == 0 else 5
+		pl.paws[i].hold = Hold.make(d, b, d.parts[b].global_position, pl.paws[i].fist, pl.paws[i])
+		pl.paws[i].hold.at = Vector3.ZERO
+		pl.paws[i].hold.repin()
+		press(i, true)
+	await frames(20)
+	for k: int in 40:
+		var x: float = 0.36 + 0.34 * k / 40.0
+		hand(0, Vector3(-x, 0.46, 12.10), Vector3(0.3, 0, -1))
+		hand(1, Vector3(x, 0.46, 12.10), Vector3(-0.3, 0, -1))
+		await frames(1)
+	from(Vector3(-0.35, 1.0, 11.0), Vector3(0.0, 0.36, 12.1), 58)
+	await frames(2)
+	await snap("rip1")
+	for k: int in 40:
+		var x: float = 0.70 + 0.22 * k / 40.0
+		hand(0, Vector3(-x, 0.46, 12.10), Vector3(0.3, 0, -1))
+		hand(1, Vector3(x, 0.46, 12.10), Vector3(-0.3, 0, -1))
+		await frames(1)
+		if d.state.has(Dummy.OFF):
+			break
+	await frames(5)
+	await snap("rip2")
+	for i: int in 2:
+		pl.paws[i].empty()
+		press(i, false)
+
+
+func shotgun() -> void:
+	main.yard.clear()
+	_me()
+	var d: Dummy = Dummy.make(Transform3D(Basis(Vector3.UP, PI * 0.94), Vector3(0.0, 0.02, 11.0)), Dummy.STAND)
+	main.yard.add_child(d)
+	hand(1, Vector3(0.12, 0.44, 12.40), Vector3(-0.05, -0.03, -1))
+	hand(0, Vector3(0.08, 0.46, 12.05), Vector3(0.1, 0, -1), Vector3(-0.8, 0.5, 0))
+	await frames(30)
+	var g: Gun = give(1, "shotgun") as Gun
+	await frames(10)
+	press(0, true)
+	g.take(pl.paws[0], "fore")
+	await frames(14)
+	from(Vector3(-1.25, 0.95, 11.9), Vector3(0.05, 0.36, 11.55), 58)
+	await frames(2)
+	press(1, true, true)
+	g.use(pl.paws[1], true)
+	await frames(2)
+	await snap("shotgun")
+	await frames(30)
+	from(Vector3(-0.35, 0.75, 11.95), Vector3(0.0, 0.25, 11.0), 48)
+	await frames(2)
+	await snap("shotgun_after")
+	pl.paws[0].empty()
+	pl.paws[1].empty()
+	g.queue_free()
+	press(0, false)
+	press(1, false)
+
+
+func sword_cut() -> void:
+	main.yard.clear()
+	_me()
+	var d: Dummy = Dummy.make(Transform3D(Basis(Vector3.UP, PI * 0.95), Vector3(0.0, 0.02, 11.6)), Dummy.STAND)
+	main.yard.add_child(d)
+	await frames(40)
+	var n: Vector3 = Vector3(0.45, 1, 0.12).normalized()
+	d.slice(Plane(n, n.dot(d.parts[1].global_position + Vector3(0, 0.01, 0))), [1])
+	from(Vector3(-0.55, 0.95, 12.7), Vector3(0.0, 0.26, 11.6), 48)
+	await frames(26)
+	await snap("sword_cut")
+	Game.set_xray(true)
+	await frames(3)
+	await snap("sword_cut_xray")
+	Game.set_xray(false)
+
+
+func wrist() -> void:
+	main.yard.clear()
+	main.yard.spawn(1, Vector3(0.0, 0.03, 11.2))
+	head(Vector3(0, 0.62, 12.6), 0, -16)
+	hand(0, Vector3(-0.10, 0.44, 12.22), Vector3(0.75, 0.1, -1), Vector3(0, 1, 0.3))
+	hand(1, Vector3(0.16, 0.50, 12.36), Vector3(-0.75, -0.12, -0.6), Vector3(0, 1, 0))
+	pl.cam.current = true
+	pl.cam.fov = 70
+	Game.set_xray(true)
+	await frames(40)
+	await snap("wrist")
+	Game.set_xray(false)
+
+
+func press_shot() -> void:
+	main.yard.clear()
+	from(Vector3(15.2, 1.9, -4.4), Vector3(19.0, 1.4, -8.0), 58)
+	main.yard.machines._dummy(Vector3(19.0, 0.42, -8.0), Dummy.LIMP)
+	main.yard.machines._press_to = 1.0
+	await frames(40)
+	await snap("press")
+	main.yard.machines._press_to = 0.0
+
+
+func rig_shot() -> void:
+	main.yard.clear()
+	from(Vector3(17.4, 1.5, 4.9), Vector3(19.0, 0.85, 2.0), 52)
+	await main.yard.machines._rig_load()
+	await frames(40)
+	for i: int in 46:
+		main.yard.machines.rig_lever.value = 1.0
+		await frames(1)
+	await snap("rig")
+	main.yard.machines.rig_lever.value = 0.0
+
+
+func cannon_shot() -> void:
+	main.yard.clear()
+	from(Vector3(-21.2, 2.2, 17.6), Vector3(-26.0, 1.6, 9.5), 60)
+	main.yard.machines._cannon_load()
+	await frames(10)
+	main.yard.machines._cannon_fire()
+	await frames(6)
+	await snap("cannon")
+
+
+func ball_shot() -> void:
+	main.yard.clear()
+	from(Vector3(16.2, 2.2, -18.2), Vector3(22.0, 2.6, -24.0), 66)
+	for i: int in 3:
+		main.yard.machines._dummy(Vector3(21.2 + i * 0.95, 0.05, -24.6), Dummy.STAND, PI)
+	main.yard.machines._pull = 1.0
+	await frames(200)
+	main.yard.machines._pull = 0.0
+	await frames(96)
+	await snap("ball")
+
+
+func cart_shot() -> void:
+	main.yard.clear()
+	var m: Machines = main.yard.machines
+	from(Vector3(-11.6, 1.7, -7.6), Vector3(-15.4, 0.8, -12.4), 62)
+	m._cart_load()
+	await frames(20)
+	m._cart_on = true
+	while m._cart_on:
+		await frames(1)
+	await frames(7)
+	await snap("cart")

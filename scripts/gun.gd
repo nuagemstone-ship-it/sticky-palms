@@ -41,6 +41,17 @@ func _build() -> void:
 	visual.add_child(_flame)
 
 
+func refill() -> void:
+	mag = int(d["rounds"]) - (0 if d.has("drum") else 1)
+	chamber = true
+	spent = false
+	locked_back = false
+	open = false
+	slide = 0.0
+	if _mag_node != null:
+		_mag_node.visible = true
+
+
 func _edge() -> Array:
 	return [d["muzzle"], Vector3(0, 0.07, -0.06)]
 

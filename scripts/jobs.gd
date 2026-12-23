@@ -54,6 +54,7 @@ func _ready() -> void:
 func _text(s: String, at: Vector3, h: float) -> Label3D:
 	var l: Label3D = Mat.text(s, h)
 	l.position = at
+	l.visibility_range_end = 20.0
 	add_child(l)
 	return l
 
