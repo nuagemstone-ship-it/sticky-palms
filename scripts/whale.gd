@@ -20,6 +20,7 @@ var _call: float = 4.0
 var _joy: float = 0.0
 var _left: int = ROPES
 var _line: MeshInstance3D
+var _hint: Label3D
 
 
 func build(g: Vector3) -> void:
@@ -52,6 +53,11 @@ func build(g: Vector3) -> void:
 	_line = loop.ink(0.010).node()
 	add_child(_line)
 	free = bool((Game.story["deep"] as Dictionary).get("whale", false))
+	_hint = MeshLib.text("PULL THE ROPES LOOSE", 0.34, Color(1.0, 0.86, 0.46))
+	_hint.billboard = BaseMaterial3D.BILLBOARD_FIXED_Y
+	_hint.visibility_range_end = 20.0
+	world.add_child(_hint)
+	_hint.global_position = g + Vector3(0, 3.4, 0)
 	_tie(true)
 	if free:
 		_at = 14.0
@@ -134,6 +140,7 @@ func _process(dt: float) -> void:
 	if not here:
 		return
 	_t += dt
+	_hint.visible = not free
 	_call -= dt
 	if _call <= 0.0 and far < 60.0:
 		_call = randf_range(9.0, 16.0)

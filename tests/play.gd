@@ -7,7 +7,7 @@ var main: Node3D
 var pl: Player
 var w: World
 var fails: int = 0
-const PARTS: Array[String] = ["start", "land", "slopes", "climb", "swim", "scooter", "ways", "scroll", "dig", "shelf", "mine", "trade", "spear", "wall", "bell", "sub", "drive", "beam", "whale", "song", "king", "run", "race", "jelly", "net", "tunes", "riddle", "clam", "chest", "hearts", "gate", "saves", "economy", "gadgets", "lava", "reach", "drops", "hands", "restart"]
+const PARTS: Array[String] = ["start", "land", "slopes", "climb", "swim", "scooter", "ways", "scroll", "dig", "shelf", "mine", "trade", "spear", "wall", "bell", "sub", "drive", "beam", "whale", "song", "king", "run", "race", "jelly", "vents", "net", "tunes", "riddle", "clam", "chest", "hearts", "gate", "saves", "economy", "gadgets", "lava", "reach", "drops", "hands", "restart"]
 
 
 func ok(n: String, good: bool, info: String = "") -> void:
@@ -1168,6 +1168,24 @@ func jelly() -> void:
 		else:
 			top = maxf(top, pl.head_pos().y - j.global_position.y)
 	ok("land on one and it throws you up", top > 4.0, "%.1f m" % top)
+	idle_hands()
+
+
+func vents() -> void:
+	var best: float = 0.0
+	for h: Array in w.trench._hot:
+		var f: Vector3 = h[0]
+		var at: Vector3 = f + Vector3.UP * (5.0 * float(h[1]) + 1.0)
+		if not w.shoals._free(at, 0.5) or not w.shoals._free(at + Vector3.UP * 6.0, 0.8):
+			continue
+		await be_at(at, 1)
+		tuck()
+		for k: int in int(3.0 / DT):
+			await tick()
+			best = maxf(best, pl.head_pos().y - at.y)
+		if best > 5.0:
+			break
+	ok("the hot smoke carries you up", best > 5.0, "%.1f m" % best)
 	idle_hands()
 
 

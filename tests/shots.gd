@@ -55,6 +55,11 @@ func _ready() -> void:
 			w.trench.run.press()
 			w.trench.run.next = 4
 			w.trench.run._show()
+		if v[0] == "q_log":
+			Game.story["deep"].merge({"sub": 3, "whale": true, "medal": 1, "run": 61.4}, true)
+			Game.changed.emit()
+			for i: int in 150:
+				await get_tree().process_frame
 		if v[0] == "q_boat":
 			w.trench.dock.step = 3
 			w.trench.dock.sub.set_working(true)
@@ -70,6 +75,7 @@ func _ready() -> void:
 		if v[0] == "q_tank":
 			Game.story["deep"]["tank"] = {"f_sprat": 3, "f_stripe": 2, "f_sunny": 1, "f_puffer": 1, "f_parrot": 1, "f_jewel": 3, "f_gold": 1}
 			w.trench.tank._fill()
+			w.trench.tank._keep_a_net()
 		if v[0] == "q_player":
 			Game.story["deep"]["tunes"] = [0, 2, 3]
 			w.trench.shells._show()
@@ -182,7 +188,7 @@ func _things(w: World) -> Array:
 	out.append(["q_song", tr.song.mouth(2) - Trench.INTO.normalized() * 4.2 + Vector3(0, 1.2, 0), tr.song.mouth(2) + Vector3(0, 0.6, 0)])
 	out.append(["q_door", Trench.DOOR - Trench.INTO.normalized() * 11.0 + Vector3(0, -2.0, 0), Trench.DOOR])
 	out.append(["q_king", tr.king.global_position + Vector3(2.6, 0.8, -4.0), tr.king.global_position])
-	out.append(["q_tank", tr.tank.global_transform * Vector3(0.4, 1.9, 3.0), tr.tank.global_transform * Vector3(0, 1.2, 0)])
+	out.append(["q_tank", tr.tank.global_transform * Vector3(0.9, 1.9, 2.8), tr.tank.global_transform * Vector3(0, 1.2, 0)])
 	out.append(["q_player", tr.shells.global_transform * Vector3(0.7, 1.7, 2.3), tr.shells.global_transform * Vector3(0.6, 0.95, 0)])
 	for v: Array in [["q_drive", 24], ["q_drive2", 40], ["q_drive3", 8]]:
 		var here: Vector3 = tr.path[v[1]]
@@ -195,6 +201,8 @@ func _things(w: World) -> Array:
 	out.append(["q_jelly2", tr.jellies[5].home + Vector3(-5.0, -2.4, 4.0), tr.jellies[5].home])
 	out.append(["q_map1", tr.maps[0].global_transform * Vector3(0.3, 0.35, 2.0), tr.maps[0].global_position])
 	out.append(["q_map2", tr.maps[1].global_transform * Vector3(-0.4, 0.4, 3.0), tr.maps[1].global_position])
+	for n: Node in w.find_children("*", "LogBoard", true, false):
+		out.append(["q_log", (n as Node3D).global_transform * Vector3(0.4, 1.5, 3.0), (n as Node3D).global_transform * Vector3(0, 1.0, 0)])
 	out.append(["q_ride", tr.path[14], tr.path[17]])
 	for i: int in tr.tunes.size():
 		near.call("q_tune%d" % i, tr.tunes[i].global_position, Vector3(1.6, 0.9, 1.8))

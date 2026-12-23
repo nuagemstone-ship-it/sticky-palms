@@ -407,6 +407,9 @@ func _bells() -> void:
 	down_bell.player = player
 	var h: Vector3 = world.ground(World.HOME + Vector3(5.0, 4.0, -7.4), 9.0)
 	_bell(down_bell, h, World.HOME, 60.0)
+	var log_: LogBoard = LogBoard.new()
+	log_.player = player
+	world._put(log_, World.HOME + Vector3(0.75, 3.2, 6.2), World.HOME + Vector3(0.3, 0, -1), 0.03)
 	up_bell.other = down_bell
 	down_bell.other = up_bell
 	for b: SeaBell in [up_bell, down_bell]:      # a map stands next to each of them

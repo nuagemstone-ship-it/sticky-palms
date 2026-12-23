@@ -58,6 +58,7 @@ func build(tower: Vector3, spots: Array[Vector3], door: Vector3) -> void:
 	_mat.cull_mode = BaseMaterial3D.CULL_DISABLED
 	_mat.albedo_color = Color(1.0, 0.90, 0.56, 0.30)
 	_mat.disable_fog = true
+	_mat.vertex_color_use_as_albedo = true
 	won = bool((Game.story["deep"] as Dictionary).get("beam", false))
 	awake = won
 	for i: int in 3:
@@ -84,7 +85,7 @@ func build(tower: Vector3, spots: Array[Vector3], door: Vector3) -> void:
 	for i: int in 4:
 		_beams.append(_beam(0.10))
 	for i: int in 2:
-		_sweep.append(_beam(0.9))
+		_sweep.append(_beam(1.7, true))
 	_open = 1.0 if won else 0.0
 	_show()
 	_room(door)
@@ -151,18 +152,22 @@ func again() -> void:
 	_show()
 
 
-func _beam(r: float) -> MeshInstance3D:
+## A beam one metre long, along Y. fade = it gets wider and disappears towards the far end.
+func _beam(r: float, fade: bool = false) -> MeshInstance3D:
+	var st: SurfaceTool = SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var parts: int = 5 if fade else 1
+	for k: int in parts:
+		for i: int in 10:
+			for c: Vector2 in [Vector2(0, 0), Vector2(1, 0), Vector2(1, 1), Vector2(0, 0), Vector2(1, 1), Vector2(0, 1)]:
+				var a: float = TAU * (i + c.x) / 10.0
+				var t: float = (k + c.y) / parts
+				var w: float = lerpf(r * 0.16, r, t) if fade else r
+				st.set_color(Color(1, 1, 1, (1.0 - t) * (1.0 - t) * 0.75 if fade else 1.0))
+				st.add_vertex(Vector3(cos(a) * w, t - 0.5, sin(a) * w))
 	var m: MeshInstance3D = MeshInstance3D.new()
-	var c: CylinderMesh = CylinderMesh.new()
-	c.top_radius = r
-	c.bottom_radius = r * (0.8 if r < 0.5 else 0.12)
-	c.height = 1.0
-	c.radial_segments = 8
-	c.rings = 1
-	c.cap_top = false
-	c.cap_bottom = false
-	c.material = _mat
-	m.mesh = c
+	m.mesh = st.commit()
+	m.material_override = _mat
 	m.visible = false
 	m.top_level = true
 	add_child(m)
@@ -245,7 +250,7 @@ func _process(dt: float) -> void:
 		_sweep[i].visible = won
 		if won:
 			var d: Vector3 = Vector3(cos(_t * 0.35 + i * PI), 0.02, sin(_t * 0.35 + i * PI))
-			_between(_sweep[i], _src(0) + d, _src(0) + d * 24.0)
+			_between(_sweep[i], _src(0) + d, _src(0) + d * 34.0)
 	var turned: bool = false
 	for i: int in 3:
 		for h: Handle in _holds[i]:

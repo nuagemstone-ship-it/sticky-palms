@@ -69,8 +69,12 @@ func now() -> Dictionary:
 	match k % 4:      # there is always something to do
 		0: return {"kind": "trade", "say": "Give the old stone in camp\nthe ore it asks for", "pay": pay}
 		2:
-			var f: String = ["", "f_lantern", "f_moon", "f_bass", "f_parrot"][(k / 4) % 5]
-			return {"kind": "fish", "item": f, "n": 5 if f == "" else (1 if f == "f_moon" else 2), "say": "Spear 5 fish" if f == "" else ("Spear a moonfish" if f == "f_moon" else "Spear 2 %s" % {"f_lantern": "lanternfish", "f_bass": "kelp bass", "f_parrot": "parrotfish"}[f]), "pay": pay}
+			var f: String = ["", "f_lantern", "f_angler", "f_bass", "f_ghost", "f_moon", "f_parrot", "f_ribbon"][(k / 4) % 8]
+			var one: bool = f in ["f_moon", "f_angler", "f_ribbon"]
+			return {"kind": "fish", "item": f, "n": 5 if f == "" else (1 if one else 2), "say": "Spear 5 fish" if f == "" else ("Spear a %s" if one else "Spear 2 %s") % {"f_lantern": "lanternfish", "f_bass": "kelp bass", "f_parrot": "parrotfish", "f_moon": "moonfish", "f_angler": "lampfish\nin the trench", "f_ribbon": "ribbonfish\nin the trench", "f_ghost": "ghost rays\nin the trench"}[f], "pay": pay * (2 if f in ["f_angler", "f_ghost", "f_ribbon"] else 1)}
+		3:
+			if k % 8 == 7:
+				return {"kind": "mine", "item": "aurora", "n": 3, "say": "Mine 3 aurora crystals\nin the trench", "pay": pay * 2}
 	return {"kind": "dig", "say": "Find a treasure scroll\nand dig at its red X", "pay": pay}
 
 
