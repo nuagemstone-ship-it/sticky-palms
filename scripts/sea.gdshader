@@ -47,4 +47,5 @@ void fragment() {
 		FOG = haze(r, d);
 	}
 	ALBEDO = col;
+	ALPHA *= 1.0 - step(0.95, m.g);      // no sea surface inside the dry tunnels that go below it
 }

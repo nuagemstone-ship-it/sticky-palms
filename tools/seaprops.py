@@ -58,6 +58,10 @@ for room, num, a, b in (("ember", 17, .8, 2.1),): J["basalt"] += [dict(p=Rd(p), 
 for room, kind, num, a, b, c in (("crystal", "roof", 15, .9, 2.2, None), ("crystal", "floor", 12, .9, 2.8, None), ("crystal", "climb", 14, .7, 1.7, None), ("falls", "roof", 8, .7, 1.4, "frost"), ("vault", "roof", 4, .4, .8, "star"), ("heart", "roof", 14, .9, 2.0, None), ("heart", "floor", 8, .8, 2.0, "frost"), ("heart", "climb", 8, .7, 1.4, "violet"), ("ruins", "rock", 6, .5, .9, "frost"), ("glow", "roof", 6, .6, 1.2, "opal")):
     for p, q in pick(room, num, kind, 1.8, PLAZA): J["crystals"].append(dict(p=Rd(p), n=Rd(q), s=round(float(rng.uniform(a, b)), 2), c=c or str(rng.choice(["frost", "opal", "star", "violet"]))))
 for room, num, kinds in (("falls", 46, (0, 0, 1, 2, 3)), ("glow", 76, (0, 1, 1, 2, 2, 3)), ("cove", 22, (0, 1, 3, 3)), ("crystal", 14, (3,)), ("ember", 18, (3,)), ("vault", 4, (3,)), ("heart", 16, (3, 1))): J["plants"] += [dict(p=Rd(p), n=Rd(q), s=round(float(rng.uniform(.6, 1.4)), 2), k=int(rng.choice(kinds))) for p, q in pick(room, num, "floor", .42, CAMP if room == "cove" else (), .4)]
+J["palms"] = []; i_ = np.flatnonzero((grass > .7) & (n[:, 1] > .8)); i_ = i_[rng.permutation(len(i_))]
+for i in i_:   # green on top of the island
+    if len(J["palms"]) < 15 and far(cen[i], 5.): take(cen[i]); J["palms"].append(dict(p=Rd(cen[i]), r=round(float(rng.uniform(0, 6.28)), 2), s=round(float(rng.uniform(.8, 1.35)), 2)))
+tw_ = [i for i in i_[:4000] if far(cen[i], 1.1)][:170]; J["plants"] += [dict(p=Rd(cen[i]), n=Rd(n[i]), s=round(float(rng.uniform(1.6, 3.4)), 2), k=int(rng.choice((0, 0, 1, 1, 2, 3)))) for i in tw_]
 # --- gardens of the sea: thick patches with open sand between them
 CORAL = ("ff7a6a", "ff9ac2", "ffb24a", "c78aff", "ffd86a", "6adfd0", "ff6a9a", "9ab8ff"); GREEN = ("8fd06a", "6ac08a", "b8d86a"); KELP = ("a8b84a", "8aa844", "c0b050")
 def garden(room, m, num, kind, gap, a, b, cols, lit=.12, dense=1.6, lift=.7, yhi=None):
@@ -94,7 +98,8 @@ for nm, lv, c, r in [("falls", -13.5, R_["falls"][1], 20)] + [(a, d, b, max(c) +
                 for a, b in ((0, 0), (1, 0), (1, 1), (0, 0), (1, 1), (0, 1)): q += [gx[i + a], lv, gz[j + b], dep[i + a, j + b], max(0, -s[i + a, j + b])]
     wb.append(np.array(q, "<f4").tobytes()); J["water"].append(dict(name=nm, lava=int(nm == "lava"), y=lv, c=Rd(c), r=float(r), n=len(q) // 5, x0=round(float(gx[0]), 3), z0=round(float(gz[0]), 3), st=st, nx=len(gx), nz=len(gz), d=[round(float(v), 1) for v in dep.ravel()] if nm == "lava" else []))
 M = 384; mx_, mz_ = np.linspace(LO[0], HI[0], M), np.linspace(LO[2], HI[2], M); Q = np.stack([*np.meshgrid(mx_, mz_, indexing="ij")], -1).reshape(-1, 2); s = samp(f, np.stack([Q[:, 0], np.zeros(len(Q)), Q[:, 1]], 1)).reshape(M, M); shore = distance_transform_edt(s < 0) * (HI[0] - LO[0]) / M; dep = np.clip(-map_coordinates(H, [(Q[:, 0] - LO[0]) / V, (Q[:, 1] - LO[2]) / V], order=1), 0, 30).reshape(M, M)
-np.stack([np.clip(shore / 6, 0, 1), np.clip(dep / 30, 0, 1)], -1).transpose(1, 0, 2).__mul__(255).astype(np.uint8).tofile(OUT + "/shore.rg"); J["shore"] = dict(n=M, x0=LO[0], z0=LO[2], w=HI[0] - LO[0], d=HI[2] - LO[2])
+lab0 = B[np.clip(np.round((Q[:, 0] - LO[0]) / (V * st_)).astype(int), 0, B.shape[0] - 1), int(round(-LO[1] / (V * st_))), np.clip(np.round((Q[:, 1] - LO[2]) / (V * st_)).astype(int), 0, B.shape[2] - 1)].reshape(M, M); dry = (s < .5) & np.isin(lab0, [ZN.index(z) for z in ("falls", "glow", "crystal", "ember", "vault")]); dry = binary_dilation(dry, iterations=3) & ~((s < 0) & ~dry); print("dry under the sea's level:", int(dry.sum()))   # tunnels that go below 0: no sea surface in there
+np.stack([np.clip(shore / 6, 0, 1), np.where(dry, 1., np.clip(dep / 30, 0, .9))], -1).transpose(1, 0, 2).__mul__(255).astype(np.uint8).tofile(OUT + "/shore.rg"); J["shore"] = dict(n=M, x0=LO[0], z0=LO[2], w=HI[0] - LO[0], d=HI[2] - LO[2])
 # ---------------------------------------------------------------- baked light with real shadows
 hx = lambda h: np.array([int(h[i:i + 2], 16) / 255. for i in (0, 2, 4)]) ** 1.6; L = []
 for l in J["lanterns"]: L.append((np.array(l["p"]) + np.array(l["n"]) * .5, (1., .70, .38), 12.5, 2.3))

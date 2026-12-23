@@ -115,6 +115,9 @@ func start() -> void:
 	_find_lost_hearts()
 	_aim()
 	_write()
+	get_tree().create_timer(5.5).timeout.connect(func() -> void:      # the first thing you read: what to do, and where to look for the way
+		if _busy <= 0.0:
+			banner("YOUR HUNT", str(now()["say"]) + "\nThe orange arrow on your left wrist shows the way", Vector3.INF, 7.0))
 
 
 func _chest(p: Vector3, turn: float, zone: String) -> void:
@@ -332,7 +335,7 @@ func _done() -> void:
 # --- what you see of it -------------------------------------------------------------
 
 ## Big words that hang in the world in front of you for a moment. They stay where they are; nothing is glued to your eyes.
-func banner(big: String, small: String, at: Vector3 = Vector3.INF) -> void:
+func banner(big: String, small: String, at: Vector3 = Vector3.INF, secs: float = 3.6) -> void:
 	var f: Vector3 = -player.cam.global_basis.z
 	f.y *= 0.4
 	var p: Vector3 = player.head_pos() + f.normalized() * 2.6 + Vector3.UP * 0.15 if at == Vector3.INF else at
@@ -356,7 +359,7 @@ func banner(big: String, small: String, at: Vector3 = Vector3.INF) -> void:
 		l.render_priority = 20
 		l.outline_render_priority = 19
 	n.scale = Vector3.ONE * 0.01
-	_banners.append([n, 3.6, 0.0])
+	_banners.append([n, secs, 0.0])
 
 
 ## The map of the sea in camp: a red pin on your hunt, a small mole where you are, and what to do.

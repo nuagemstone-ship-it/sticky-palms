@@ -638,10 +638,8 @@ func _old_things() -> void:
 			built("lintel", Transform3D(Basis(Vector3((q - p).x, 0, (q - p).z).normalized(), Vector3.UP, Vector3((q - p).x, 0, (q - p).z).normalized().cross(Vector3.UP)), (p + q) * 0.5 + Vector3.UP * 5.66), 64.0)
 	for s: Array in [["head", Vector3(-6, 0, -66), 2.6], ["head", Vector3(24, 0, -92), -0.6], ["wall", Vector3(22, 0, -68), 0.8], ["wall", Vector3(-9, 0, -84), 1.9], ["wall", Vector3(-3, 0, -95), 0.2], ["steps", Vector3(8, 0, -63), 0.0], ["column_1", Vector3(27, 0, -78), 0.3], ["column_2", Vector3(-12, 0, -74), 0.9], ["column_0", Vector3(18, 0, -99), 0.2]]:
 		built(s[0], _yaw(ground((s[1] as Vector3) + Vector3(0, -14, 0), 24.0) + Vector3.DOWN * 0.25, float(s[2]), 0.0, 0.10 if s[0] == "head" else 0.0), 60.0)
-	for q: Array in [[Vector3(-24, 20, 40), 0.6], [Vector3(-17, 20, 36), 2.1], [Vector3(26, 20, 42), 1.2], [Vector3(35, 20, 47), 4.0], [Vector3(14, 20, 82), 5.0], [Vector3(-12, 20, 84), 3.3], [Vector3(-38, 20, 52), 2.6]]:
-		var p: Vector3 = ground(q[0], 24.0)
-		if p.y > 0.8:
-			built("palmtree", _yaw(p + Vector3.DOWN * 0.1, float(q[1])), 80.0)
+	for q: Dictionary in data["palms"]:
+		built("palmtree", Transform3D(Basis(Vector3.UP, float(q["r"])) * Basis.from_scale(Vector3.ONE * float(q["s"])), v3(q["p"]) + Vector3.DOWN * 0.12), 90.0)
 
 
 func _props(list: Array, reach: float) -> void:
