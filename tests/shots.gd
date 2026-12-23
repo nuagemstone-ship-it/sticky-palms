@@ -65,7 +65,7 @@ func _ready() -> void:
 			if v[0] == "wrist":
 				p.ctrl.global_transform = pl.cam.global_transform * Transform3D(Basis(Vector3.BACK, 1.75 if i == 0 else -1.75) * Basis(Vector3.UP, PI * 0.5 if i == 0 else -PI * 0.5), Vector3(0.02 if i == 0 else -0.02, 0.06 if i == 0 else -0.09, -0.26))
 			p.pos = p.ctrl.global_position
-		for i: int in 4 if not v[0] in ["hunt"] else 14:
+		for i: int in 4 if not v[0] in ["hunt", "tools", "tools2"] else 14:
 			await get_tree().process_frame
 			pl._carry_all(0.05)
 			w._glide(v[1], 1.0)
