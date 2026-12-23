@@ -33,6 +33,7 @@ const LIST: Array[Dictionary] = [
 	{"kind": "mine", "item": "aurora", "n": 4, "say": "Mine 4 aurora crystals\nin the trench (starheart pickaxe)", "pay": 900},
 	{"kind": "deep", "what": "song", "say": "Play the five shells\ntheir own song back", "pay": 1200},
 	{"kind": "deep", "what": "king", "say": "Spear the King of the Abyss\nand hold on tight", "pay": 2500},
+	{"kind": "deep", "what": "run", "say": "Finish the Ring Run\n(GO button at the Old Dock)", "pay": 1000},
 ]
 const FAR: Array[String] = ["reef", "meadow", "kelp", "wreck", "ruins"]
 
@@ -230,6 +231,9 @@ func _aim() -> void:
 	var h: Dictionary = now()
 	_goal = Vector3.INF
 	var me: Vector3 = player.head_pos()
+	if world.trench.run != null and world.trench.run.on:      # in a race the arrow shows the next ring
+		_goal = world.trench.run.goal()
+		return
 	chasing = _best_map(str(h.get("zone", "")) if h["kind"] == "dig" else "")
 	if chasing >= 0:      # a map in your head goes first
 		_goal = digs[chasing].global_position
@@ -633,7 +637,7 @@ func _process(dt: float) -> void:
 		if world._zone == "cove" and _map != null:
 			_pin.visible = _goal != Vector3.INF
 			if _pin.visible:
-				_pin.position = _on_map(_goal)
+				_pin.position = _on_map(world.trench.down_bell.global_position if _goal.y < Trench.TOP else _goal)      # the trench is not on this map: the bell takes you there
 			_me.position = _on_map(head) + Vector3(0, 0, 0.01)
 	for i: int in 2:
 		var to: Vector3 = _goal if i == 0 else World.HOME + Vector3.UP

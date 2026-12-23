@@ -21,6 +21,8 @@ var light: Lighthouse
 var whale: Whale
 var song: Singing
 var king: King
+var run: RingRun
+var jellies: Array[BigJelly] = []
 var shells: ShellPlayer
 var tank: Aquarium
 var tunes: Array[TuneShell] = []
@@ -89,6 +91,13 @@ func way_to(p: Vector3) -> Vector3:
 	return path[posmod(a + (1 if fwd <= n / 2 else -1) * mini(3, mini(fwd, n - fwd)), n)]
 
 
+## A place on the round trip, smooth between its points.
+func along(t: float) -> Vector3:
+	var n: int = path.size()
+	var i: int = int(floorf(t))
+	return path[posmod(i, n)].cubic_interpolate(path[posmod(i + 1, n)], path[posmod(i - 1, n)], path[posmod(i + 2, n)], t - i)
+
+
 func build() -> void:
 	player = world.player
 	_plants()
@@ -137,9 +146,42 @@ func _quests() -> void:
 	king.player = player
 	world.add_child(king)
 	king.build(site("giant"))
+	run = RingRun.new()
+	run.world = world
+	run.player = player
+	world.add_child(run)
+	var post: Vector3 = dock.global_transform * Vector3(6.6, 3.0, 3.6)
+	run.build(world.ground(post, 9.0), dock.global_transform * Vector3(3.0, 0, 0.4))
+	_jellies()
 	var sun: Vector3 = site("sun") + Vector3(-10.5, 2.0, -1.0)      # the treasure room behind the sun door
 	for i: int in 2:
 		world.hunt._chest_at(Transform3D(Basis(Vector3.UP, PI * 0.5 + 0.6 * (i * 2 - 1)), world.ground(sun + Vector3(-1.4, 0.0, 2.1 * (i * 2 - 1)), 6.0) + Vector3.DOWN * 0.04), "song")
+
+
+func _jellies() -> void:
+	var r: RandomNumberGenerator = RandomNumberGenerator.new()
+	r.seed = 77
+	var tints: Array[Color] = [Color(1.0, 0.52, 0.86), Color(0.42, 0.90, 1.0), Color(0.72, 0.56, 1.0), Color(1.0, 0.78, 0.42)]
+	for q: Array in [["hollow", 4], ["star", 3], ["abyss", 3], ["light", 2]]:
+		var i: int = ZONES.find(q[0])
+		var put: int = 0
+		for k: int in 400:
+			if put >= int(q[1]):
+				break
+			var a: float = r.randf() * TAU
+			var f: float = r.randf_range(0.2, 0.75)
+			var g: Vector3 = world.ground(_mid[i] + Vector3(cos(a) * _size[i].x * f, 0, sin(a) * _size[i].z * f), 40.0)
+			var p: Vector3 = g + Vector3.UP * r.randf_range(4.2, 6.5)
+			if not world.shoals._free(p, 2.6) or not world.shoals._free(p + Vector3.UP * 5.0, 1.5) or path.any(func(o: Vector3) -> bool: return o.distance_to(p) < 6.0) or jellies.any(func(o: BigJelly) -> bool: return o.home.distance_to(p) < 7.0) or whale.global_position.distance_to(p) < 13.0:
+				continue
+			var j: BigJelly = BigJelly.new()
+			j.player = player
+			j.home = p
+			j.color = tints[jellies.size() % 4]
+			world.add_child(j)
+			j.global_position = p
+			jellies.append(j)
+			put += 1
 
 
 ## Six music shells, three up in the old sea and three down here. The shell player and the aquarium stand in camp.
@@ -154,6 +196,15 @@ func _music() -> void:
 		if not ShellPlayer.has_tune(i):
 			_tune(i)
 	Game.restarted.connect(func() -> void:
+		dock.again()
+		light.again()
+		whale.again()
+		song.again()
+		king.again()
+		run._stop()
+		run._write()
+		_open = 0.0
+		_show_lid()
 		for t: TuneShell in tunes:
 			if is_instance_valid(t):
 				t.queue_free()
@@ -204,6 +255,7 @@ func goal(what: String) -> Vector3:
 		"whale": return whale.global_position
 		"song": return song.mouth(2)
 		"king": return king.global_position
+		"run": return run.goal() if run.on else run._button.global_position
 		"tank3": return tank.global_position + Vector3.UP
 	return Vector3.INF
 

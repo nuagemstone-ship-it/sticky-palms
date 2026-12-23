@@ -34,14 +34,23 @@ func build(mid: Vector3, door: Vector3, into: Vector3) -> void:
 	for i: int in 5:
 		var a: float = lerpf(-0.95, 0.95, i / 4.0)
 		var p: Vector3 = world.ground(mid + Basis(Vector3.UP, a) * (z * 1.75) + Vector3.UP * 3.0, 8.0)
-		var n: Node3D = world.built("songshell_%d" % i, Transform3D(Basis(Vector3.UP, a), p + Vector3.DOWN * 0.05), 40.0)
+		var n: Node3D = world.built("songshell_%d" % i, Transform3D(Basis(Vector3.UP, a + atan2(-z.x, -z.z)), p + Vector3.DOWN * 0.05), 40.0)
 		_shells.append(n)
-	_sign = MeshLib.text("listen, then play it back", 0.16, Color(1.0, 0.86, 0.94))
+	_sign = MeshLib.text("listen, then play it back", 0.24, Color(1.0, 0.86, 0.94))
 	_sign.visibility_range_end = 24.0
 	add_child(_sign)
-	_sign.global_transform = Transform3D(Basis(-Vector3.UP.cross(z), Vector3.UP, -z), mid + z * 3.0 + Vector3.UP * 2.5)
+	_sign.global_transform = Transform3D(Basis(-Vector3.UP.cross(z), Vector3.UP, -z), mid + z * 3.0 + Vector3.UP * 2.2)
 	_new_tune()
 	_place()
+
+
+## Somebody started the whole game over.
+func again() -> void:
+	won = false
+	round_ = 0
+	_roll = 0.0
+	_place()
+	_new_tune()
 
 
 func _new_tune() -> void:

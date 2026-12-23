@@ -21,6 +21,8 @@ Below the Heart of the Sea lies a second world. The diving bell in camp takes yo
 - **Whale Hollow:** pull a whale free from its ropes and it takes you round the whole trench.
 - **The Singing Cave:** five shells play a tune, you play it back.
 - **The Abyss:** spear the King, hold on with both hands, and see who gets tired first.
+- **Ring Run:** press GO at the dock and race through 18 rings. The clock starts at the first one; every medal pays once.
+- Giant jellyfish: land on one and it throws you up.
 - Scrolls from down here show a picture of the place instead of a map, and no arrow leads there.
 
 Six music shells are hidden in both worlds. You hear them before you see them; each one gives the shell player in camp a new song. And with the hand net you can bring small fish home alive for the aquarium.

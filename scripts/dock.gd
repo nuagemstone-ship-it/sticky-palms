@@ -166,6 +166,23 @@ func now() -> Vector3:      # where the next thing to do is
 	return [_arm.global_position, _wheels[1].global_position, _levers[1].global_position, sub.global_position + Vector3.UP][step]
 
 
+## Somebody started the whole game over.
+func again() -> void:
+	step = 0
+	_strokes = 0.0
+	_lift = 0.0
+	_good = 0.0
+	_press = [0.18, 0.55, 0.20]
+	_signs[0].text = "1  PUMP\nair into the boat"
+	for l: Lever in _levers:
+		l.set_value(0.0)
+	sub.leave()
+	sub.speed = 0.0
+	sub.set_working(false)
+	_place()
+	_show()
+
+
 func _next(n: int) -> void:
 	step = n
 	Game.story["deep"]["sub"] = n

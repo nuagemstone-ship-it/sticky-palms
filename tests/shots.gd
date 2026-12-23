@@ -51,6 +51,10 @@ func _ready() -> void:
 			w.trench.dock.sub.global_basis = Basis.IDENTITY
 			w.trench.dock.sub.global_position = v[1] - Submarine.SEAT.rotated(Vector3.UP, atan2(-(v[2] - v[1]).x, -(v[2] - v[1]).z))
 			w.trench.dock.sub.rotation.y = atan2(-(v[2] - v[1]).x, -(v[2] - v[1]).z)
+		if v[0] == "q_rings":
+			w.trench.run.press()
+			w.trench.run.next = 4
+			w.trench.run._show()
 		if v[0] == "q_boat":
 			w.trench.dock.step = 3
 			w.trench.dock.sub.set_working(true)
@@ -185,6 +189,10 @@ func _things(w: World) -> Array:
 		var to: Vector3 = tr.path[(int(v[1]) + 3) % tr.path.size()]
 		out.append([v[0], here + Submarine.SEAT.rotated(Vector3.UP, atan2(-(to - here).x, -(to - here).z)), here + Submarine.SEAT.rotated(Vector3.UP, atan2(-(to - here).x, -(to - here).z)) + (to - here) * Vector3(1, 0.0, 1) + Vector3(0, -2.0, 0)])
 	out.append(["q_boat", tr.path[41] + Vector3(-3.6, 1.9, -5.2), tr.path[41] + Vector3(0, 0.4, 0)])
+	out.append(["q_post", tr.run._button.global_transform * Vector3(-0.7, 1.2, 2.6), tr.run._button.global_position])
+	out.append(["q_rings", tr.run.spots[4] * Vector3(1.0, 1.2, 11.0), tr.run.spots[4].origin])
+	out.append(["q_jelly", tr.jellies[0].home + Vector3(5.5, 1.4, 4.0), tr.jellies[0].home])
+	out.append(["q_jelly2", tr.jellies[5].home + Vector3(-5.0, -2.4, 4.0), tr.jellies[5].home])
 	out.append(["q_ride", tr.path[14], tr.path[17]])
 	for i: int in tr.tunes.size():
 		near.call("q_tune%d" % i, tr.tunes[i].global_position, Vector3(1.6, 0.9, 1.8))

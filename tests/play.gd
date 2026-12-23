@@ -7,7 +7,7 @@ var main: Node3D
 var pl: Player
 var w: World
 var fails: int = 0
-const PARTS: Array[String] = ["start", "land", "slopes", "climb", "swim", "scooter", "ways", "scroll", "dig", "shelf", "mine", "trade", "spear", "wall", "bell", "sub", "drive", "beam", "whale", "song", "king", "net", "tunes", "riddle", "clam", "chest", "hearts", "gate", "saves", "economy", "gadgets", "lava", "reach", "drops", "hands", "restart"]
+const PARTS: Array[String] = ["start", "land", "slopes", "climb", "swim", "scooter", "ways", "scroll", "dig", "shelf", "mine", "trade", "spear", "wall", "bell", "sub", "drive", "beam", "whale", "song", "king", "run", "jelly", "net", "tunes", "riddle", "clam", "chest", "hearts", "gate", "saves", "economy", "gadgets", "lava", "reach", "drops", "hands", "restart"]
 
 
 func ok(n: String, good: bool, info: String = "") -> void:
@@ -1087,6 +1087,49 @@ func king() -> void:
 	await tick(2)
 
 
+func run() -> void:
+	Game.story["deep"].erase("run")
+	Game.story["deep"].erase("medal")
+	var r: RingRun = w.trench.run
+	var bad: Array = []
+	for i: int in RingRun.MANY:
+		if not w.shoals._free(r.spots[i].origin, 2.0):
+			bad.append(i)
+	ok("all rings hang in open water", bad.is_empty() and r.spots.size() == RingRun.MANY, "%s" % [bad])
+	await be_at(r._button.global_transform * Vector3(0.1, 0.35, 0.65), 4)
+	await touch_button(r._button)
+	ok("GO starts the ring run", r.on and r._node.visible)
+	w.hunt._aim()
+	ok("and the arrow shows the way to the first ring", w.hunt._goal.distance_to(r.spots[0].origin) < 0.1)
+	idle_hands()
+	var coins: int = Game.coins
+	for i: int in RingRun.MANY:
+		var x: Transform3D = r.spots[i]
+		pl.origin.global_basis = Basis.IDENTITY
+		pl.teleport(x * Vector3(0.4, -0.3, 1.2))
+		await tick(1)
+		for k: int in 24:
+			pl.teleport(x * Vector3(0.4, -0.3, 1.2 - 0.1 * (k + 1)))
+			await tick()
+	ok("through all the rings: a time and a medal", not r.on and r.best() > 0.0 and int(Game.story["deep"]["medal"]) == 2 and Game.coins >= coins + 2800, "%.1f s, gold is %.0f s, silver %.0f s, %.0f m" % [r.best(), r.gold(), r.silver(), r.length])
+
+
+func jelly() -> void:
+	ok("giant jellyfish float in the trench", w.trench.jellies.size() == 12, "%d" % w.trench.jellies.size())
+	var j: BigJelly = w.trench.jellies[0]
+	await be_at(j.global_position + Vector3(0.2, 2.4, 0.1), 1)
+	tuck()
+	var top: float = -999.0
+	for k: int in int(4.0 / DT):
+		await tick()
+		if j._hit <= 0.0 and top < -900.0:
+			pl.velocity = Vector3(0, -2.0, 0)
+		else:
+			top = maxf(top, pl.head_pos().y - j.global_position.y)
+	ok("land on one and it throws you up", top > 4.0, "%.1f m" % top)
+	idle_hands()
+
+
 func net() -> void:
 	Game.story["deep"].erase("tank")
 	Game.story["deep"].erase("tank3")
@@ -1643,6 +1686,8 @@ func hands() -> void:
 func restart() -> void:
 	Game.restart()
 	await tick(30)
+	var tr: Trench = w.trench
+	ok("and everything in the trench is as it was at the start", tr.dock.step == 0 and not tr.dock.sub.working and not tr.light.won and not tr.whale.free and tr.whale._left == Whale.ROPES and not tr.song.won and not tr.king.beaten and tr.tank.many() == 0 and tr.tunes.size() == 6 and tr._open == 0.0)
 	ok("starting over gives you the first hunt and the starter kit again", int(Game.story["hunt"]) == 0 and Game.coins == 0 and Game.worn != null and gears("pick").size() == 1 and gears("detector").size() == 1 and not Game.story["gate"] and (Game.story["shelf"] as Dictionary).is_empty() and (Game.story["maps"] as Array).is_empty() and not w.hunt.digs.any(func(d: Dig) -> bool: return d.marked))
 	ok("and shuts the gate", not ray(Vector3(8, w.gate_y + 3.0, -78), Vector3(8, w.gate_y - 3.0, -78)).is_empty())
 	await tick(20)

@@ -24,6 +24,8 @@ var _open: float = 0.0
 var _sweep: Array[MeshInstance3D] = []
 var _t: float = 0.0
 var _lens_mat: ShaderMaterial
+var _mid: Vector3
+var _loot: Array[Loose] = []
 
 
 func build(tower: Vector3, spots: Array[Vector3], door: Vector3) -> void:
@@ -111,18 +113,42 @@ func _room(door: Vector3) -> void:
 	o.light_cull_mask = 0xFFFFF & ~Models.HANDS
 	world.add_child(o)
 	o.global_position = mid + Vector3.UP * 3.2
+	_hoard(mid)
+
+
+func _hoard(mid: Vector3) -> void:
+	_mid = mid
 	if (Game.story["deep"] as Dictionary).has("sunroom"):
 		return
 	for i: int in 6:
 		var l: Loose = Loose.make(["doubloons", "crown", "goblet", "doubloons", "amulet", "trident"][i])
 		l.freeze = true
 		world.add_child(l)
+		_loot.append(l)
 		var a: float = i * TAU / 6.0
 		var p: Vector3 = mid + Vector3(cos(a) * 0.75, 0.42, sin(a) * 0.62)
 		l.global_transform = Transform3D(Basis(Vector3.UP, a), p + Vector3.UP * (0.0 - (l.get_child(0) as MeshInstance3D).mesh.get_aabb().position.y))
 		l.gone.connect(func() -> void:
 			Game.story["deep"]["sunroom"] = true
 			Game.dirty())
+
+
+## Somebody started the whole game over.
+func again() -> void:
+	awake = false
+	won = false
+	_open = 0.0
+	_lever.set_value(0.0)
+	for i: int in 3:
+		_fixed[i] = false
+		_yaw[i] = _right(i) + [1.9, -1.4, 2.4][i]
+		_mirrors[i].rotation.y = _yaw[i]
+	for l: Variant in _loot:
+		if is_instance_valid(l):
+			(l as Loose).queue_free()
+	_loot.clear()
+	_hoard(_mid)
+	_show()
 
 
 func _beam(r: float) -> MeshInstance3D:

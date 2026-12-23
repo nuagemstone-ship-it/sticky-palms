@@ -52,12 +52,38 @@ func build(g: Vector3) -> void:
 	_line = loop.ink(0.010).node()
 	add_child(_line)
 	free = bool((Game.story["deep"] as Dictionary).get("whale", false))
+	_tie(true)
+	if free:
+		_at = 14.0
+		global_position = _on_path(_at)
+		_hold.live = true
+
+
+## Somebody started the whole game over.
+func again() -> void:
+	if riding():
+		_hold.drop()
+	for r: Dictionary in _ropes:
+		if r["hold"] != null:
+			(r["hold"] as Node).queue_free()
+			(r["mesh"] as Node).queue_free()
+			(r["knot"] as Node).queue_free()
+	_ropes.clear()
+	free = false
+	_hold.live = false
+	_speed = 0.0
+	global_transform = Transform3D(Basis(Vector3.UP, 0.6), _home)
+	_tie(false)
+
+
+func _tie(stones: bool) -> void:
 	for i: int in ROPES:
 		var side: float = -1.0 if i % 2 == 0 else 1.0
 		var on: Vector3 = Vector3(side * 1.55, [-0.6, 0.6, -0.9][i / 2], [-3.4, 0.2, 3.0][i / 2])
 		var a: float = i * TAU / ROPES + 0.4
 		var f: Vector3 = world.ground(_home + Vector3(cos(a) * 9.5, -1.0, sin(a) * 9.5), 16.0)
-		world.built("mooring", Transform3D(Basis(Vector3.UP, a), f), 50.0)
+		if stones:
+			world.built("mooring", Transform3D(Basis(Vector3.UP, a), f), 50.0)
 		if free:
 			continue
 		var top: Vector3 = f + Vector3.UP * 0.85
@@ -74,18 +100,10 @@ func build(g: Vector3) -> void:
 		h.global_position = top + (to - top).normalized() * 0.55
 		_ropes.append({"from": top, "on": on, "mesh": r, "knot": k, "hold": h, "pull": 0.0})
 	_left = _ropes.size()
-	if free:
-		_at = 14.0
-		global_position = _on_path(_at)
-		_hold.live = true
 
 
 func _on_path(t: float) -> Vector3:
-	var n: int = path.size()
-	var i: int = int(floorf(t))
-	var k: float = t - i
-	var p: Array[Vector3] = [path[posmod(i - 1, n)], path[posmod(i, n)], path[posmod(i + 1, n)], path[posmod(i + 2, n)]]
-	return p[1].cubic_interpolate(p[2], p[0], p[3], k)
+	return world.trench.along(t)
 
 
 func riding() -> bool:

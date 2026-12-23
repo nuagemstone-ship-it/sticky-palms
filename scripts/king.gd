@@ -47,6 +47,13 @@ func build(g: Vector3) -> void:
 	global_position = _mid + Vector3(14, 0, 0)
 
 
+## Somebody started the whole game over.
+func again() -> void:
+	_free()
+	beaten = false
+	_bow = -1.0
+
+
 ## Did the spear hit it on its way from a to b?
 func hit(a: Vector3, b: Vector3) -> bool:
 	if beaten or gun != null or not visible:
